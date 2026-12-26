@@ -22,7 +22,12 @@ _SCHEMA_PATH = Path(__file__).parent / "schema.sql"
 
 
 def get_db_path() -> str:
-    return os.environ.get("SAFEPAY_DB_PATH", _DEFAULT_DB_PATH)
+    env_path = os.environ.get("SAFEPAY_DB_PATH")
+    if env_path:
+        return env_path
+    if os.environ.get("VERCEL"):
+        return "/tmp/safepay.db"
+    return _DEFAULT_DB_PATH
 
 
 # ---------------------------------------------------------------------------
@@ -34,6 +39,8 @@ def get_conn(db_path: str | None = None) -> sqlite3.Connection:
     Người gọi chịu trách nhiệm đóng kết nối.
     """
     path = db_path or get_db_path()
+    if path != ":memory:":
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path, isolation_level=None)  # autocommit off, tự quản transaction
     conn.row_factory = sqlite3.Row
     _apply_pragmas(conn)

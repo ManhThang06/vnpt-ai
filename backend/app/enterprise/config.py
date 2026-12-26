@@ -11,6 +11,18 @@ from app.wallet.guardrails import NHNN_DAILY_TX_LIMIT, NHNN_SINGLE_TX_LIMIT
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 
 
+def _default_uploads_dir() -> Path:
+    env_dir = os.getenv("SAFEPAY_UPLOADS_DIR")
+    if env_dir:
+        return Path(env_dir)
+    if os.getenv("VERCEL"):
+        return Path("/tmp/safepay_uploads")
+    data_dir = Path("/data")
+    if data_dir.is_dir() and os.access(data_dir, os.W_OK):
+        return data_dir / "uploads"
+    return BACKEND_ROOT / "storage" / "uploads"
+
+
 def _parse_bool(val: str | None, default: bool = False) -> bool:
     if val is None:
         return default
@@ -24,7 +36,7 @@ class EnterpriseSettings:
     sbv_tx_threshold: int = NHNN_SINGLE_TX_LIMIT  # 10,000,000 VND (TT 50/2024)
     sbv_daily_threshold: int = NHNN_DAILY_TX_LIMIT  # 20,000,000 VND (TT 50/2024)
 
-    uploads_dir: Path = BACKEND_ROOT / "storage" / "uploads"
+    uploads_dir: Path = field(default_factory=_default_uploads_dir)
     samples_dir: Path = BACKEND_ROOT / "assets" / "samples"
     max_upload_mb: int = field(default_factory=lambda: int(os.getenv("MAX_UPLOAD_MB", "15")))
 

@@ -7,7 +7,6 @@ import type {
   AuditVerification,
   BatchImpactPreview,
   CopilotResponse,
-  DemoScenario,
   PrivacyTraceDetail,
   PrivacyTraceSummary,
   Role,
@@ -16,6 +15,10 @@ import type {
 } from "@/types/enterprise";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/+$/, "") || "";
+
+export function apiUrl(path: string): string {
+  return `${API_BASE}${path}`;
+}
 
 export function makeIntentId(prefix = "ent"): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -33,7 +36,7 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
       if (body?.detail) msg = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
       else if (body?.message) msg = String(body.message);
     } catch {
-      // ignore
+      // ignore non-JSON error bodies
     }
     throw new Error(msg);
   }
@@ -42,27 +45,6 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const enterpriseApi = {
   getWorkspaceState: (role: Role) => apiFetch<WorkspaceState>(`/api/workspace/state?role=${role}`),
-  getScenarios: () => apiFetch<{ scenarios: DemoScenario[] }>("/api/demo/scenarios"),
-  resetDemo: () =>
-    apiFetch<{ status: string; balance: number; elapsed_ms?: number; message_vi?: string }>(
-      "/api/demo/reset",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ user_id: "u_demo" }),
-      }
-    ),
-  triggerScenario: (id: string) =>
-    apiFetch<{
-      scenario_id: string;
-      target_role: Role;
-      focus_req_id?: string;
-      focus_batch_id?: string;
-      privacy_trace_id?: string;
-      qa_result?: CopilotResponse;
-      audit_verify?: AuditVerification;
-      message_vi: string;
-    }>(`/api/demo/scenario/${id}`, { method: "POST" }),
   uploadBatch: (formData: FormData) =>
     apiFetch<{
       count: number;
@@ -97,19 +79,53 @@ export const enterpriseApi = {
       bank_code?: string;
       amount_requested?: number;
       po_number?: string;
+      actor_id?: string;
+      actor_role?: Role;
     }
   ) =>
     apiFetch<XRayPayload>(`/api/requests/${reqId}/inline-edit`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...payload, actor_id: "emp_chk", actor_role: "CHECKER" }),
+      body: JSON.stringify({
+        ...payload,
+        actor_id: payload.actor_id || "emp_chk",
+        actor_role: payload.actor_role || "CHECKER",
+      }),
     }),
-  decideRequest: (reqId: string, action: "VERIFY" | "CLARIFY" | "BLOCK" | "REJECT", reason = "") =>
+  decideRequest: (
+    reqId: string,
+    action: "VERIFY" | "CLARIFY" | "BLOCK" | "REJECT",
+    reason = "",
+    actorId = "emp_chk",
+    actorRole: Role = "CHECKER"
+  ) =>
     apiFetch<{ req_id: string; status: string; action: string }>(`/api/requests/${reqId}/decision`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action, actor_id: "emp_chk", actor_role: "CHECKER", reason }),
+      body: JSON.stringify({ action, actor_id: actorId, actor_role: actorRole, reason }),
     }),
+  transcribeVoice: (audioBlob: Blob, fileName = "voice.webm") => {
+    const fd = new FormData();
+    fd.append("file", audioBlob, fileName);
+    return apiFetch<{ status: string; mode: string; transcript: string; note_vi: string }>(
+      "/api/voice/transcribe",
+      { method: "POST", body: fd }
+    );
+  },
+  downloadMisaCsv: async (batchId?: string) => {
+    const qs = batchId ? `?batch_id=${encodeURIComponent(batchId)}` : "";
+    const res = await fetch(apiUrl(`/api/export/misa${qs}`), { cache: "no-store" });
+    if (!res.ok) throw new Error(`Xuất CSV thất bại (HTTP ${res.status})`);
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = batchId ? `misa_but_toan_${batchId}.csv` : "misa_but_toan_safepay.csv";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
   createBatch: (title: string, reqIds: string[]) =>
     apiFetch<{ batch_id: string; title: string; total_amount: number; item_count: number }>("/api/batches", {
       method: "POST",

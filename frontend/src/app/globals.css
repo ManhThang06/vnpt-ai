@@ -22,9 +22,20 @@
   --text-primary: #F1F5F9;
   --text-secondary: #CBD5E1;
   --text-muted: #94A3B8;
+  --color-vnpt-ice: #102A4A;
+  --color-vnpt-tint: #0E223D;
+  --color-lane-green: #34D399;
+  --color-lane-green-bg: rgba(5, 150, 105, 0.16);
+  --color-lane-green-border: rgba(16, 185, 129, 0.42);
+  --color-lane-amber: #FBBF24;
+  --color-lane-amber-bg: rgba(217, 119, 6, 0.16);
+  --color-lane-amber-border: rgba(245, 158, 11, 0.42);
+  --color-lane-red: #F87171;
+  --color-lane-red-bg: rgba(220, 38, 38, 0.18);
+  --color-lane-red-border: rgba(248, 113, 113, 0.42);
 }
 
-@theme inline {
+@theme {
   --font-sans: var(--font-be-vietnam-pro), system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 

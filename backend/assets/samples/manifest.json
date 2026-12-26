@@ -1,5 +1,5 @@
 {
-  "2b7ac202017677a89362603eb242ece31724cc4ffc486640ea0875b0eef7eba6": {
+  "96df6631b5029e66128e063ad63630737d20f6f9e64ac4e3649faf390694b203": {
     "file_name": "kb1_hotel_danang.png",
     "vendor_name": "Khách sạn Hòa Bình Đà Nẵng",
     "vendor_tax_id": "0401122334",
@@ -97,9 +97,9 @@
     ],
     "raw_text": "Khách sạn Hòa Bình Đà Nẵng MST 0401122334  STK 0041009988776 VCB tổng 1500000 đ."
   },
-  "c33c3bfa0374539aa788ce7981a306f30064695576049348da0ea4b861d5f45b": {
+  "7673c2fdf5bad73ae4d09c5c8172c8fd32c2f0fb018a6279e3697ae4dbc15e48": {
     "file_name": "kb1_flight_danang.png",
-    "vendor_name": "Vietnam Airlines (Mẫu Demo)",
+    "vendor_name": "Vietnam Airlines",
     "vendor_tax_id": "0100107518",
     "invoice_symbol": "1C26TVN",
     "invoice_no": "0091823",
@@ -123,7 +123,7 @@
       {
         "field": "vendor_name",
         "label_vi": "Nhà cung cấp",
-        "value": "Vietnam Airlines (Mẫu Demo)",
+        "value": "Vietnam Airlines",
         "severity": "green",
         "bbox": [
           7.11,
@@ -193,11 +193,11 @@
         ]
       }
     ],
-    "raw_text": "Vietnam Airlines (Mẫu Demo) MST 0100107518  STK 0011000012345 VCB tổng 1850000 đ."
+    "raw_text": "Vietnam Airlines MST 0100107518  STK 0011000012345 VCB tổng 1850000 đ."
   },
-  "debf92719c4d09d56c61282bda5fe00335949326b606bcd6819f0844d4a408ee": {
+  "beaa2653abf0ae8f1b91aa415e464bebe05cbd88f76ed1182aec360e8736e4fc": {
     "file_name": "kb1_taxi_danang.png",
-    "vendor_name": "Xanh SM Taxi (Mẫu Demo)",
+    "vendor_name": "Xanh SM Taxi",
     "vendor_tax_id": "0110269067",
     "invoice_symbol": "1C26TXS",
     "invoice_no": "0442198",
@@ -221,7 +221,7 @@
       {
         "field": "vendor_name",
         "label_vi": "Nhà cung cấp",
-        "value": "Xanh SM Taxi (Mẫu Demo)",
+        "value": "Xanh SM Taxi",
         "severity": "green",
         "bbox": [
           7.11,
@@ -291,9 +291,9 @@
         ]
       }
     ],
-    "raw_text": "Xanh SM Taxi (Mẫu Demo) MST 0110269067  STK 1903777766655 TCB tổng 320000 đ."
+    "raw_text": "Xanh SM Taxi MST 0110269067  STK 1903777766655 TCB tổng 320000 đ."
   },
-  "f3dede03b3ffc0ef5af89a10505b599568e431bdcbf7c543aa13bc3aff67c728": {
+  "7c17eb8da9721c8165b0f38371491bf95e03c634d48142ede7d309ab4b9d5954": {
     "file_name": "kb3_bec_spoof_saomai.png",
     "vendor_name": "Công ty TNHH Sao Mai Logistics",
     "vendor_tax_id": "0102345678",

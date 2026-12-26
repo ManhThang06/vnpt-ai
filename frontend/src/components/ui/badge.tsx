@@ -10,7 +10,7 @@ const badgeVariants = cva(
         green: "bg-lane-green-bg text-lane-green border border-lane-green-border",
         amber: "bg-lane-amber-bg text-lane-amber border border-lane-amber-border",
         red: "bg-lane-red-bg text-lane-red border border-lane-red-border",
-        blue: "bg-vnpt-ice text-vnpt-blue border border-blue-200",
+        blue: "bg-vnpt-ice text-vnpt-blue dark:text-sky-300 border border-blue-200 dark:border-sky-800",
         outline: "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700",
       },
     },

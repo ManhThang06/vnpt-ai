@@ -485,7 +485,7 @@ class EnterprisePrivacyProxy(PrivacyProxy):
             "leaked_fields_count": check["leaked_fields_count"],
             "fail_closed_passed": check["fail_closed_passed"],
             "ttl_seconds": int(self._ttl_seconds),
-            "destination_zone": "Zone C1 (Chờ TV1 nối VNPT LLM — dữ liệu đã ẩn danh trong RAM)",
+            "destination_zone": "Zone C1 (Vùng AI bên ngoài — dữ liệu đã ẩn danh 0% PII trong RAM)",
             "note_vi": note_hint
             or "Toàn bộ định danh doanh nghiệp đã được thay bằng nhãn ẩn danh trong RAM trước khi gửi ra ngoài.",
         }

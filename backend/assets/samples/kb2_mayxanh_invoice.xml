@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <HDon><DLHDon><TTChung><PBan>2.0.1</PBan><THDon>Hóa đơn GTGT</THDon><KHHDon>1C26TMX</KHHDon><SHDon>00000915</SHDon><NLap>2026-12-21</NLap><DVTTe>VND</DVTTe><SoPO>PO-2026-102</SoPO></TTChung>
 <NDHDon><NBan><Ten>Công ty CP Mây Xanh Cloud</Ten><MST>0314567890</MST><STKNHang>0071001234567</STKNHang><MaNHang>VCB</MaNHang><TNHang>Vietcombank</TNHang></NBan>
-<NMua><Ten>Công ty TNHH Công nghệ Việt Nam Demo</Ten><MST>0108999888</MST></NMua>
+<NMua><Ten>Công ty TNHH Công nghệ Việt Nam</Ten><MST>0108999888</MST></NMua>
 <DSHHDVu><HHDVu><STT>1</STT><THHDVu>Thuê hạ tầng lưu trữ &amp; sao lưu cloud tháng 12/2026</THHDVu><DVTinh>Tháng</DVTinh><SLuong>1</SLuong><DGia>16666667</DGia><ThTien>16666667</ThTien></HHDVu></DSHHDVu>
 <TToan><TgTCThue>16666667</TgTCThue><TgTThue>1333333</TgTThue><TgTTTBSo>18000000</TgTTTBSo></TToan></NDHDon></DLHDon></HDon>

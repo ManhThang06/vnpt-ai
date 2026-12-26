@@ -1,11 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { CheckCircle2, Download, FileCheck2, ShieldAlert, ShieldCheck, Sparkles, Wallet } from "lucide-react";
+import { CheckCircle2, Download, FileCheck2, ShieldAlert, ShieldCheck, Wallet } from "lucide-react";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatShortVND, formatVND } from "@/lib/format";
-import { enterpriseApi } from "@/services/demoService";
+import { enterpriseApi } from "@/services/enterpriseApi";
 import type { BatchImpactPreview, PaymentBatch, WorkspaceState } from "@/types/enterprise";
 import { ComplianceSignModal } from "./ComplianceSignModal";
 
@@ -14,10 +15,9 @@ interface Props {
   focusBatchId?: string | null;
   onRefresh: () => Promise<void>;
   onOpenXRay: (reqId: string) => void;
-  onRunScenario: (id: string) => Promise<void>;
 }
 
-export function ApproverView({ state, focusBatchId, onRefresh, onOpenXRay, onRunScenario }: Props) {
+export function ApproverView({ state, focusBatchId, onRefresh, onOpenXRay }: Props) {
   const pending = state.batches.filter((b) => b.status === "PENDING_CFO");
   const signed = state.batches.filter((b) => b.status === "SIGNED_PAID");
   const [activeId, setActiveId] = React.useState<string | null>(focusBatchId || pending[0]?.batch_id || null);
@@ -64,13 +64,12 @@ export function ApproverView({ state, focusBatchId, onRefresh, onOpenXRay, onRun
         <div className="lg:col-span-7 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold">Lô chi chờ CFO phê duyệt & ký số</h2>
-            <Button variant="secondary" size="sm" onClick={() => onRunScenario("kb4")}><Sparkles className="w-3.5 h-3.5" /> Chuẩn bị lô mẫu (KB4)</Button>
           </div>
           {!active ? (
             <div className="panel-card rounded-xl p-10 text-center shadow-card">
               <CheckCircle2 className="w-9 h-9 text-emerald-500 mx-auto mb-2" />
               <div className="text-sm font-semibold">Không có lô chi đang chờ ký</div>
-              <p className="text-xs text-slate-500 mt-1">Nhấn <strong>Chuẩn bị lô mẫu (KB4)</strong> để thử ký số VNPT-CA (Sandbox).</p>
+              <p className="text-xs text-slate-500 mt-1">Các lô thanh toán do Kế toán công nợ tổng hợp sẽ tự động hiển thị tại đây.</p>
             </div>
           ) : (
             <div className="panel-card rounded-xl shadow-card overflow-hidden">
@@ -79,7 +78,7 @@ export function ApproverView({ state, focusBatchId, onRefresh, onOpenXRay, onRun
                   <div className="flex items-center gap-2"><span className="font-mono text-xs text-slate-500">{active.batch_id}</span>{impact?.ekyc.ekyc_required ? <Badge variant="amber">TT 50/2024 eKYC</Badge> : null}</div>
                   <div className="text-sm font-bold mt-0.5">{active.title}</div>
                 </div>
-                <div className="text-right tabular-nums"><div className="text-xs text-slate-500">Tổng đã chọn</div><div className="text-lg font-bold text-vnpt-blue">{formatVND(impact?.total_selected ?? active.total_amount)}</div></div>
+                <div className="text-right tabular-nums shrink-0 whitespace-nowrap"><div className="text-xs text-slate-500">Tổng đã chọn</div><div className="text-lg font-bold text-vnpt-blue whitespace-nowrap">{formatVND(impact?.total_selected ?? active.total_amount)}</div></div>
               </div>
               <div className="divide-y divide-slate-100 dark:divide-slate-800">
                 {active.items.map((it) => (
@@ -127,13 +126,13 @@ export function ApproverView({ state, focusBatchId, onRefresh, onOpenXRay, onRun
       <div className="panel-card rounded-xl shadow-card overflow-hidden">
         <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center">
           <h3 className="text-sm font-bold">Lô đã ký số & Xuất bút toán MISA / ERP</h3>
-          <a href="/api/export/misa" className="inline-flex items-center gap-1.5 text-xs font-semibold text-vnpt-blue hover:underline"><Download className="w-3.5 h-3.5" /> Xuất tất cả CSV MISA</a>
+          <button type="button" onClick={() => enterpriseApi.downloadMisaCsv().catch((e) => toast.error(e instanceof Error ? e.message : "Xuất CSV thất bại."))} className="inline-flex items-center gap-1.5 text-xs font-semibold text-vnpt-blue dark:text-sky-300 hover:underline cursor-pointer"><Download className="w-3.5 h-3.5" /> Xuất tất cả CSV MISA</button>
         </div>
         <div className="divide-y divide-slate-100 dark:divide-slate-800">
           {signed.map((b) => (
             <div key={b.batch_id} className="px-5 py-3 flex flex-wrap justify-between items-center gap-3 text-sm">
-              <div><div className="font-semibold"><span className="font-mono text-xs text-slate-500 mr-2">{b.batch_id}</span>{b.title}</div><div className="text-[11px] text-slate-500 font-mono">VNPT-CA (Sandbox): {b.ca_signature_ref}</div></div>
-              <div className="flex items-center gap-4"><span className="font-bold tabular-nums text-emerald-700">{formatVND(b.total_amount)}</span><a href={`/api/export/misa?batch_id=${b.batch_id}`} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50"><Download className="w-3.5 h-3.5" /> CSV MISA</a></div>
+              <div><div className="font-semibold"><span className="font-mono text-xs text-slate-500 mr-2">{b.batch_id}</span>{b.title}</div><div className="text-[11px] text-slate-500 font-mono">Chữ ký số VNPT-CA: {b.ca_signature_ref}</div></div>
+              <div className="flex items-center gap-4"><span className="font-bold tabular-nums text-emerald-700 dark:text-emerald-400">{formatVND(b.total_amount)}</span><button type="button" onClick={() => enterpriseApi.downloadMisaCsv(b.batch_id).catch((e) => toast.error(e instanceof Error ? e.message : "Xuất CSV thất bại."))} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"><Download className="w-3.5 h-3.5" /> CSV MISA</button></div>
             </div>
           ))}
         </div>

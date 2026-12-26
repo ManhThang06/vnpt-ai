@@ -91,7 +91,7 @@ except ImportError:
             pass
 
         def stage_image(self, *_args: Any, **_kwargs: Any) -> str:
-            raise ValueError("OCR service chưa được TV1 cài đặt gói rapidocr.")
+            raise ValueError("Dịch vụ OCR cục bộ (rapidocr) chưa khả dụng trên máy chủ.")
 
         def parse_receipt(self, *_args: Any, **_kwargs: Any) -> dict[str, Any]:
             return {}

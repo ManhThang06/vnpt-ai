@@ -251,15 +251,6 @@ export interface AuditLogRow {
   created_at: string;
 }
 
-export interface DemoScenario {
-  id: string;
-  code: string;
-  title: string;
-  role: Role;
-  duration: string;
-  description: string;
-}
-
 export interface CopilotResponse {
   answer_vi: string;
   table: Array<{

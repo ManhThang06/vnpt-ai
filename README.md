@@ -29,6 +29,13 @@ Mở `http://localhost:3000`. Next.js proxy `/api/*` và `/health` sang `http://
 docker compose up --build
 ```
 
+## 2.1. Deploy Cloud (Railway + Vercel)
+
+Backend FastAPI kèm `onnxruntime` + `rapidocr` vượt giới hạn 250 MB serverless của Vercel nên khuyến nghị deploy tách đôi:
+- **Backend (Railway — `railway.toml` / `Dockerfile.backend`):** Gắn Persistent Volume tại `/data` (lưu `SAFEPAY_DB_PATH=/data/safepay.sqlite` và `/data/uploads`), cấu hình `SAFEPAY_CORS_ORIGINS=https://<ten-mien-vercel>`.
+- **Frontend (Vercel — root `frontend/`):** Đặt biến build `BACKEND_INTERNAL_URL=https://<ten-mien-railway>` (Next.js rewrite proxy toàn bộ `/api/*` và `/health`).
+- **Entrypoint ASGI chuẩn:** `backend/main.py` (`uvicorn main:app`).
+
 ## 3. Kiểm thử tự động
 
 ```bash

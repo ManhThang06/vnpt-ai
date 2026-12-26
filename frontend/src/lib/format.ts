@@ -13,7 +13,11 @@ export function formatShortVND(amount: number): string {
 }
 
 export function roleLabel(role: Role): string {
-  return role === "REQUESTER" ? "Nhân viên" : role === "CHECKER" ? "Kế toán" : "CFO";
+  return role === "REQUESTER" ? "Nhân viên" : role === "CHECKER" ? "Kế toán công nợ" : "Giám đốc Tài chính (CFO)";
+}
+
+export function personaName(role: Role): string {
+  return role === "REQUESTER" ? "Nguyễn Minh Anh" : role === "CHECKER" ? "Trần Quốc Bảo" : "Lê Hoàng Nam";
 }
 
 export function laneLabel(lane: Lane): string {
@@ -62,21 +66,48 @@ export function categoryLabel(cat: string): string {
   return map[(cat || "").toUpperCase()] || cat;
 }
 
-export function adapterStatusMeta(status: string): { label: string; tone: "green" | "amber" | "blue" } {
-  if (status === "active_onnx" || status === "live_onnx_v1" || status === "live_onnx_v2") {
-    return { label: "ONNX đang chạy", tone: "green" };
+export function actorLabel(actorId: string, actorRole?: string): string {
+  const map: Record<string, string> = {
+    emp_req: "Nguyễn Minh Anh (Nhân viên)",
+    emp_chk: "Trần Quốc Bảo (Kế toán)",
+    emp_cfo: "Lê Hoàng Nam (CFO)",
+    system: "Hệ thống SafePay AI",
+  };
+  if (map[actorId]) return map[actorId];
+  return actorRole ? `${actorId} (${actorRole})` : actorId;
+}
+
+export function auditActionLabel(action: string): string {
+  const map: Record<string, string> = {
+    DEMO_SEED: "Khởi tạo sổ cái",
+    SYSTEM_INIT: "Khởi tạo sổ cái",
+    UPLOAD: "Tiếp nhận chứng từ",
+    INLINE_EDIT: "Điều chỉnh đối soát",
+    VERIFY: "Xác nhận hợp lệ",
+    CLARIFY: "Yêu cầu bổ sung",
+    BLOCK: "Khóa rủi ro",
+    REJECT: "Từ chối hồ sơ",
+    CREATE_BATCH: "Lập lô thanh toán",
+    BATCH_SIGN: "Ký số giải ngân",
+    EXPORT: "Xuất bút toán MISA",
+  };
+  return map[action] || action;
+}
+
+export function entityTypeLabel(entityType: string): string {
+  const map: Record<string, string> = {
+    PAYMENT_REQUEST: "Hồ sơ chi",
+    PAYMENT_BATCH: "Lô thanh toán",
+    ORGANIZATION: "Hệ thống",
+    MISA_CSV: "Sổ kế toán MISA",
+  };
+  return map[entityType] || entityType;
+}
+
+export function privacyActionLabel(action: string): string {
+  if (action.includes("COPILOT")) return "Hỏi đáp Trợ lý AI Tài chính";
+  if (action.includes("UPLOAD") || action.includes("EXPENSE") || action.includes("XML") || action.includes("BEC")) {
+    return "Quét OCR & Phân tích chứng từ";
   }
-  if (status.startsWith("live_vnpt_")) {
-    return { label: "Live API VNPT", tone: "green" };
-  }
-  if (status === "active_sandbox_protocol" || status === "sandbox_protocol") {
-    return { label: "Sandbox chuẩn giao thức", tone: "blue" };
-  }
-  if (status.startsWith("fallback_")) {
-    return { label: "Dự phòng cục bộ (Auto-Fallback)", tone: "blue" };
-  }
-  if (status === "configured_pending_tv1_impl") {
-    return { label: "Đã cấu hình · Chờ TV1", tone: "amber" };
-  }
-  return { label: "Chờ TV1 tích hợp AI", tone: "amber" };
+  return "Phân tích AI ẩn danh";
 }

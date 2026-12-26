@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <HDon><DLHDon><TTChung><PBan>2.0.1</PBan><THDon>Hóa đơn GTGT</THDon><KHHDon>1C26TSM</KHHDon><SHDon>00001842</SHDon><NLap>2026-12-20</NLap><DVTTe>VND</DVTTe><SoPO>PO-2026-101</SoPO></TTChung>
 <NDHDon><NBan><Ten>Công ty TNHH Sao Mai Logistics</Ten><MST>0102345678</MST><STKNHang>19036888999011</STKNHang><MaNHang>TCB</MaNHang><TNHang>Techcombank</TNHang></NBan>
-<NMua><Ten>Công ty TNHH Công nghệ Việt Nam Demo</Ten><MST>0108999888</MST></NMua>
+<NMua><Ten>Công ty TNHH Công nghệ Việt Nam</Ten><MST>0108999888</MST></NMua>
 <DSHHDVu><HHDVu><STT>1</STT><THHDVu>Dịch vụ vận chuyển thiết bị dự án Quý 4/2026</THHDVu><DVTinh>Lô</DVTinh><SLuong>1</SLuong><DGia>33333333</DGia><ThTien>33333333</ThTien></HHDVu></DSHHDVu>
 <TToan><TgTCThue>33333333</TgTCThue><TgTThue>2666667</TgTThue><TgTTTBSo>36000000</TgTTTBSo></TToan></NDHDon></DLHDon></HDon>

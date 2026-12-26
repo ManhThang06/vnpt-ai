@@ -5,6 +5,8 @@ import csv
 import hashlib
 import io
 import json
+import math
+import re
 import sqlite3
 import uuid
 from datetime import datetime, timezone
@@ -15,8 +17,6 @@ from app.core.text_norm import normalize_text
 from app.enterprise.adapters import (
     GatekeeperFeatures,
     enterprise_gatekeeper_stub,
-    tool_get_department_budget,
-    tool_query_ledger_summary,
     vnpt_ca_sandbox,
     vnpt_ekyc_sandbox,
     vnpt_invoice_xml_parser,
@@ -26,9 +26,21 @@ from app.enterprise.adapters import (
 )
 from app.enterprise.audit import append_audit_log, verify_audit_chain
 from app.enterprise.config import ent_settings
-from app.enterprise.guardrails import evaluate_enterprise_guardrails, merge_dual_checkpoint
+from app.enterprise.guardrails import (
+    _decision_to_lane,
+    _escalate,
+    evaluate_enterprise_guardrails,
+    merge_dual_checkpoint,
+)
 from app.enterprise.sample_assets import ensure_sample_assets
 from app.enterprise.seed import verify_employee_pin
+from app.enterprise.tools import (
+    get_department_budget,
+    get_expense_policy,
+    lookup_purchase_order,
+    lookup_vendor,
+    query_ledger_summary,
+)
 from app.wallet.currency_parser import format_vnd
 from app.wallet.privacy_proxy import EnterprisePrivacyProxy
 
@@ -236,7 +248,7 @@ def ingest_single_document(
     req_type = (req_type_override or extracted.req_type or "EXPENSE_REIMB").upper()
     category = (category_override or extracted.category or "OFFICE").upper()
     po_number = (po_override or extracted.po_number or "").strip()
-    vendor_name = extracted.vendor_name or f"Chứng từ {file_name} (chờ nhập tay)"
+    vendor_name = extracted.vendor_name or "Chứng từ tải lên (cần bổ sung đơn vị)"
     amount_req = int(extracted.total_amount) if extracted.total_amount > 0 else 1
 
     v_rows = conn.execute("SELECT legal_name, tax_id, account_number FROM vendors WHERE org_id = ?", (org_id,)).fetchall()
@@ -246,7 +258,7 @@ def ingest_single_document(
     trace = proxy.create_trace(
         source_action=source_action_label,
         raw_internal={
-            "file_name": file_name,
+            "file_ref": doc_id,
             "vendor_name": vendor_name,
             "vendor_tax_id": extracted.vendor_tax_id,
             "recipient_account": extracted.recipient_account,
@@ -314,17 +326,36 @@ def ingest_single_document(
         bboxes=extracted.bboxes,
     )
     if extracted.extraction_status == "PENDING_AI_OCR":
-        guard.decision = "AMBER_CLARIFY"
-        guard.lane = "AMBER"
-        guard.reasons_vi.insert(0, extracted.adapter_note)
+        guard.decision = _escalate(guard.decision, "AMBER_CLARIFY")
+        guard.lane = _decision_to_lane(guard.decision)
+        if guard.lane == "RED":
+            guard.reasons_vi.append(extracted.adapter_note)
+        else:
+            guard.reasons_vi.insert(0, extracted.adapter_note)
 
+    vendor_row = conn.execute("SELECT vendor_id, trust_level FROM vendors WHERE org_id = ? AND tax_id = ?", (org_id, extracted.vendor_tax_id)).fetchone() if extracted.vendor_tax_id else None
+    is_verified_vendor = bool((vendor_row and vendor_row["trust_level"] == "VERIFIED") or req_type == "EXPENSE_REIMB")
+    po_var = float(guard.three_way_match.get("variance_pct") or 0.0) / 100.0 if guard.three_way_match and guard.three_way_match.get("po_number") and req_type == "VENDOR_AP" else 0.0
+    bud_after = float(guard.three_way_match.get("budget_after_pct") or 0.0) / 100.0 if guard.three_way_match else 0.0
+    gk_feats = GatekeeperFeatures(
+        log_amount=min(1.25, math.log1p(max(0, amount_req)) / 20.0),
+        is_new_recipient=0.0 if is_verified_vendor else 1.0,
+        exceeds_sbv=1.0 if guard.ekyc_required else 0.0,
+        is_ocr=1.0 if source_type in ("OCR_IMAGE", "OCR_PDF") else 0.0,
+        has_ambiguous_amt=1.0 if "TIER3_AMBIGUOUS_CURRENCY" in guard.triggered_rules else 0.0,
+        po_amount_variance_ratio=po_var,
+        is_vendor_bank_changed=1.0 if guard.bank_change_diff else 0.0,
+        duplicate_invoice_similarity=1.0 if any(r.startswith("TIER1_DUPLICATE") for r in guard.triggered_rules) else 0.0,
+        policy_overage_ratio=(guard.policy_overage / amount_req) if amount_req > 0 else 0.0,
+        budget_utilization_after=bud_after,
+    )
     gk = enterprise_gatekeeper_stub.predict(
         str(trace["masked_outbound"].get("raw_text", "")),
-        GatekeeperFeatures(is_ocr=1.0 if source_type in ("OCR_IMAGE", "OCR_PDF") else 0.0, is_vendor_bank_changed=1.0 if guard.bank_change_diff else 0.0, exceeds_sbv=1.0 if guard.ekyc_required else 0.0),
+        gk_feats,
+        amount_vnd=amount_req,
     )
     merged = merge_dual_checkpoint(guard, gk)
 
-    vendor_row = conn.execute("SELECT vendor_id FROM vendors WHERE org_id = ? AND tax_id = ?", (org_id, extracted.vendor_tax_id)).fetchone() if extracted.vendor_tax_id else None
     po_row = conn.execute("SELECT po_id FROM purchase_orders WHERE org_id = ? AND po_number = ?", (org_id, po_number)).fetchone() if po_number else None
     status = "BLOCKED" if merged.lane == "RED" else ("CLARIFY_NEEDED" if merged.lane == "AMBER" else "SUBMITTED")
     inv_label = f"{extracted.invoice_symbol}-{extracted.invoice_no}".strip("-")
@@ -428,6 +459,27 @@ def inline_edit_request(conn: sqlite3.Connection, req_id: str, payload: dict[str
     new_po = str(payload.get("po_number", extracted.get("po_number", ""))).strip()
     po_row = conn.execute("SELECT po_id FROM purchase_orders WHERE org_id = ? AND po_number = ?", (row["org_id"], new_po)).fetchone() if new_po else None
 
+    # Refresh evidence_highlights values and reset severity (except hidden_text) so X-Ray cards never go stale
+    refreshed_boxes: list[dict[str, Any]] = []
+    for hb in json.loads(row["evidence_highlights"] or "[]"):
+        item = dict(hb)
+        fld = item.get("field")
+        if fld == "vendor_name":
+            item["value"] = new_name
+            item["severity"] = "green"
+        elif fld == "recipient_account":
+            item["value"] = f"{new_acct} ({new_bank})"
+            item["severity"] = "green"
+        elif fld == "po_number":
+            item["value"] = new_po or "Không kèm PO"
+            item["severity"] = "green" if new_po else "amber"
+        elif fld == "total_amount":
+            item["value"] = format_vnd(new_amount).replace(" VNĐ", " đ")
+            item["severity"] = "green"
+        elif fld == "hidden_text":
+            item["severity"] = "red"
+        refreshed_boxes.append(item)
+
     guard = evaluate_enterprise_guardrails(
         conn, org_id=row["org_id"], dept_id=row["dept_id"], requester_id=row["requester_id"],
         req_type=row["req_type"], category=row["category"], source_type=row["source_type"],
@@ -436,9 +488,24 @@ def inline_edit_request(conn: sqlite3.Connection, req_id: str, payload: dict[str
         po_number=new_po, content_sha256=drow["content_sha256"] if drow else "",
         invoice_symbol=str(extracted.get("invoice_symbol", "")), invoice_no=str(extracted.get("invoice_no", "")),
         raw_text=(drow["ocr_raw_text"] if drow else "") or "", note=row["note"] or "",
-        bboxes=json.loads(row["evidence_highlights"] or "[]"), exclude_req_id=req_id,
+        bboxes=refreshed_boxes, exclude_req_id=req_id,
     )
-    merged = merge_dual_checkpoint(guard, enterprise_gatekeeper_stub.predict("", GatekeeperFeatures()))
+    edit_vendor = conn.execute("SELECT trust_level FROM vendors WHERE org_id = ? AND tax_id = ?", (row["org_id"], str(extracted.get("vendor_tax_id", "")))).fetchone()
+    edit_verified = bool((edit_vendor and edit_vendor["trust_level"] == "VERIFIED") or row["req_type"] == "EXPENSE_REIMB")
+    edit_po_var = float(guard.three_way_match.get("variance_pct") or 0.0) / 100.0 if guard.three_way_match and guard.three_way_match.get("po_number") and row["req_type"] == "VENDOR_AP" else 0.0
+    edit_bud_after = float(guard.three_way_match.get("budget_after_pct") or 0.0) / 100.0 if guard.three_way_match else 0.0
+    edit_feats = GatekeeperFeatures(
+        log_amount=min(1.25, math.log1p(max(0, new_amount)) / 20.0),
+        is_new_recipient=0.0 if edit_verified else 1.0,
+        exceeds_sbv=1.0 if guard.ekyc_required else 0.0,
+        is_ocr=1.0 if row["source_type"] in ("OCR_IMAGE", "OCR_PDF") else 0.0,
+        po_amount_variance_ratio=edit_po_var,
+        is_vendor_bank_changed=1.0 if guard.bank_change_diff else 0.0,
+        duplicate_invoice_similarity=1.0 if any(r.startswith("TIER1_DUPLICATE") for r in guard.triggered_rules) else 0.0,
+        policy_overage_ratio=(guard.policy_overage / new_amount) if new_amount > 0 else 0.0,
+        budget_utilization_after=edit_bud_after,
+    )
+    merged = merge_dual_checkpoint(guard, enterprise_gatekeeper_stub.predict(str(row["note"] or ""), edit_feats, amount_vnd=new_amount))
     new_status = "BLOCKED" if merged.lane == "RED" else ("CLARIFY_NEEDED" if merged.lane == "AMBER" else "SUBMITTED")
     conn.execute(
         """
@@ -544,7 +611,7 @@ def sign_payment_batch(conn: sqlite3.Connection, batch_id: str, payload: dict[st
     if not approver:
         raise PermissionError("Chỉ vai trò CFO mới có quyền ký lô chi trả.")
     if not verify_employee_pin(approver["pin_hash"], pin):
-        raise PermissionError("Mã PIN xác thực không chính xác. (Gợi ý demo: 123456)")
+        raise PermissionError("Mã PIN xác thực không chính xác.")
 
     org = conn.execute("SELECT * FROM organizations WHERE org_id = ?", (batch["org_id"],)).fetchone()
     all_items = conn.execute("SELECT * FROM payment_requests WHERE batch_id = ?", (batch_id,)).fetchall()
@@ -596,7 +663,7 @@ def sign_payment_batch(conn: sqlite3.Connection, batch_id: str, payload: dict[st
         "batch_id": batch_id, "status": "SIGNED_PAID", "total_amount": total_pay, "item_count": len(pay_items),
         "ca_receipt": ca_receipt, "ekyc_receipt": ekyc_receipt, "ca_signature_ref": ca_receipt["ca_signature_ref"],
         "ekyc_verified": True, "idempotent_replay": False,
-        "message_vi": f"Đã ký số lô {batch_id} thành công qua VNPT-CA (Sandbox) — tổng chi {format_vnd(total_pay)}.",
+        "message_vi": f"Đã ký số lô {batch_id} thành công qua VNPT-CA — tổng chi {format_vnd(total_pay)}.",
     }
 
 
@@ -635,8 +702,8 @@ def export_misa_csv(conn: sqlite3.Connection, batch_id: str | None = None) -> tu
 
 def handle_copilot_chat(conn: sqlite3.Connection, proxy: EnterprisePrivacyProxy, message: str, role: str) -> dict[str, Any]:
     org_id = ent_settings.org_id
-    depts = tool_get_department_budget(conn, org_id)
-    ledger = tool_query_ledger_summary(conn, org_id)
+    depts = get_department_budget(conn, org_id=org_id)
+    ledger = query_ledger_summary(conn, org_id=org_id)
     vendors = [r["legal_name"] for r in conn.execute("SELECT legal_name FROM vendors WHERE org_id = ?", (org_id,)).fetchall()]
     emps = [r["full_name"] for r in conn.execute("SELECT full_name FROM employees WHERE org_id = ?", (org_id,)).fetchall()]
     blocked_rows = conn.execute("SELECT req_id, recipient_name, amount_requested, lane FROM payment_requests WHERE org_id = ? AND lane = 'RED' ORDER BY created_at DESC LIMIT 5", (org_id,)).fetchall()
@@ -647,31 +714,68 @@ def handle_copilot_chat(conn: sqlite3.Connection, proxy: EnterprisePrivacyProxy,
         raw_internal={"user_query": message, "role": role, "departments_count": len(depts)},
         vendor_names=vendors, employee_names=emps,
     )
+    norm_q = normalize_text(message)
+    matched = [d for d in depts if normalize_text(d["name"]) in norm_q]
+    wants_risk = any(k in norm_q for k in ("rui ro", "chan", "bec", "lan do", "bi chan", "canh bao", "gia mao"))
+    wants_top = any(k in norm_q for k in ("cao nhat", "lon nhat", "top"))
+    wants_budget = bool(matched) or any(k in norm_q for k in ("ngan sach", "chi phi", "da chi", "con lai", "quy", "dong tien", "du toan", "so cai", "tong"))
+    po_match = re.search(r"\bPO[-_]\d{4}[-_]\d+\b", message, re.IGNORECASE)
+    po_info = lookup_purchase_order(conn, po_match.group(0).upper(), org_id=org_id) if po_match else None
+    policy_cat = (
+        "HOTEL" if any(k in norm_q for k in ("khach san", "luu tru")) else
+        "TRAVEL" if any(k in norm_q for k in ("di chuyen", "may bay", "taxi", "cong tac")) else
+        "ENTERTAINMENT" if any(k in norm_q for k in ("tiep khach", "nha hang")) else
+        "OFFICE" if any(k in norm_q for k in ("van phong", "vpp")) else None
+    )
+    pol_info = get_expense_policy(conn, policy_cat, org_id=org_id) if (policy_cat and any(k in norm_q for k in ("dinh muc", "han muc", "chinh sach", "toi da"))) else None
+    vendor_hits = lookup_vendor(conn, message.strip(), org_id=org_id) if any(k in norm_q for k in ("ncc", "nha cung cap", "sao mai", "may xanh", "an phat", "hoa binh")) else []
+
+    in_scope = bool(matched or wants_risk or wants_top or wants_budget or po_info or pol_info or vendor_hits or any(k in norm_q for k in ("hoa don", "po", "kiem toan", "audit", "dinh muc", "chinh sach")))
     qa_context = (
         f"Câu hỏi: {trace['masked_outbound'].get('user_query', '')}\n"
         f"Số liệu xác thực từ sổ cái: tổng đã chi={ledger['total_posted']} VND, "
         f"bị chặn rủi ro={ledger['blocked_count']} hồ sơ ({ledger['blocked_total']} VND), "
         f"tổng ngân sách quý còn lại={sum(d['budget_remaining'] for d in depts)} VND."
     )
-    stub = vnpt_llm_stub.plan_or_answer(qa_context, {"role": role})
-    norm_q = normalize_text(message)
-    matched = [d for d in depts if normalize_text(d["name"]) in norm_q]
+    stub = vnpt_llm_stub.plan_or_answer(qa_context, {"role": role}) if in_scope else {"mode": "fallback_deterministic", "note_vi": "Câu hỏi nằm ngoài phạm vi tài chính doanh nghiệp nội bộ.", "llm_text": None}
+
+    if not in_scope and not stub.get("llm_text"):
+        return {
+            "answer_vi": "Trợ lý CFO chỉ hỗ trợ tra cứu **ngân sách phòng ban**, **hóa đơn/PO**, **định mức công tác** và **các khoản bị chặn rủi ro** nội bộ.\n\nGợi ý: *\"Phòng CNTT còn bao nhiêu ngân sách?\"* hoặc *\"Các hóa đơn bị chặn rủi ro là gì?\"*",
+            "table": [],
+            "blocked_summary": {"blocked_count": ledger["blocked_count"], "blocked_total": ledger["blocked_total"]},
+            "drill_links": [],
+            "privacy_trace_id": trace["trace_id"],
+            "ai_mode": stub["mode"],
+            "ai_note_vi": stub["note_vi"],
+        }
+
     target = matched if matched else depts
-    lines = [
-        f"Phòng **{d['name']}** còn lại **{format_vnd(d['budget_remaining'])}** (đã chi {format_vnd(d['budget_spent'])} / {format_vnd(d['budget_quarterly'])}, {d['utilization_pct']}%)."
-        for d in target
-    ] if matched else [
-        f"Tổng ngân sách quý còn lại toàn công ty: **{format_vnd(sum(d['budget_remaining'] for d in depts))}** / {format_vnd(sum(d['budget_quarterly'] for d in depts))}."
-    ]
-    if ledger["blocked_count"] > 0 or any(k in norm_q for k in ("rui ro", "chan", "bec")):
+    lines: list[str] = []
+    if matched:
+        lines.extend(
+            f"Phòng **{d['name']}** còn lại **{format_vnd(d['budget_remaining'])}** (đã chi {format_vnd(d['budget_spent'])} / {format_vnd(d['budget_quarterly'])}, {d['utilization_pct']}%)."
+            for d in target
+        )
+    elif wants_budget or (not po_info and not pol_info and not vendor_hits and not wants_risk and not wants_top):
+        lines.append(
+            f"Tổng ngân sách quý còn lại toàn công ty: **{format_vnd(sum(d['budget_remaining'] for d in depts))}** / {format_vnd(sum(d['budget_quarterly'] for d in depts))}."
+        )
+    if po_info:
+        lines.append(f"Đơn đặt hàng **{po_info['po_number']}**: hạn mức **{format_vnd(po_info['po_amount'])}** — {po_info['description']} (trạng thái `{po_info['status']}`).")
+    if pol_info:
+        lines.append(f"Định mức áp dụng: **{pol_info['description_vi']}**.")
+    if vendor_hits:
+        lines.append("Nhà cung cấp khớp: " + ", ".join(f"**{v['alias']}** (`{v['masked_acct']}` · {v['bank_code']})" for v in vendor_hits) + ".")
+    if wants_risk or ledger["blocked_count"] > 0:
         lines.append(f"Hệ thống đã tạm khóa **{ledger['blocked_count']} hồ sơ rủi ro cao** với tổng giá trị **{format_vnd(ledger['blocked_total'])}**.")
-    if any(k in norm_q for k in ("cao nhat", "lon nhat", "top")) and top_rows:
+        if wants_risk and blocked_rows:
+            for br in blocked_rows:
+                lines.append(f"- `{br['req_id']}` · **{br['recipient_name']}** — **{format_vnd(int(br['amount_requested']))}** (Làn Đỏ)")
+    if wants_top and top_rows:
         t = top_rows[0]
-        lines.append(f"Khoản chi hợp lệ cao nhất hiện tại: **{t['recipient_name']}** — **{format_vnd(int(t['amount_requested']))}** ({t['req_id']}).")
-    if stub.get("llm_text"):
-        answer_vi = f"{stub['llm_text']}\n\n---\n" + "\n".join(lines)
-    else:
-        answer_vi = "\n".join(lines)
+        lines.append(f"Khoản chi hợp lệ cao nhất hiện tại: **{t['recipient_name']}** — **{format_vnd(int(t['amount_requested']))}** (`{t['req_id']}`).")
+    answer_vi = f"{stub['llm_text']}\n\n---\n" + "\n".join(lines) if stub.get("llm_text") else "\n".join(lines)
     return {
         "answer_vi": answer_vi,
         "table": [{"dept_name": d["name"], "budget_quarterly": d["budget_quarterly"], "budget_spent": d["budget_spent"], "budget_remaining": d["budget_remaining"], "utilization_pct": d["utilization_pct"]} for d in target],

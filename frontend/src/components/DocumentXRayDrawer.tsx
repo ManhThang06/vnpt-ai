@@ -5,16 +5,19 @@ import { AlertTriangle, CheckCircle2, Edit3, FileCode2, Lock, Save, ShieldAlert,
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { formatVND, laneHeadline, laneLabel, sourceLabel } from "@/lib/format";
-import { enterpriseApi } from "@/services/demoService";
-import type { EvidenceHighlight, XRayPayload } from "@/types/enterprise";
+import { actorLabel, auditActionLabel, formatVND, laneHeadline, laneLabel, sourceLabel } from "@/lib/format";
+import { apiUrl, enterpriseApi } from "@/services/enterpriseApi";
+import type { EvidenceHighlight, Role, XRayPayload } from "@/types/enterprise";
 
 interface Props {
+  role: Role;
   reqId: string | null;
   onClose: () => void;
   onChanged: () => Promise<void>;
   onOpenPrivacyTrace?: (traceId: string) => void;
 }
+
+const actorIdForRole = (r: Role) => (r === "REQUESTER" ? "emp_req" : r === "CHECKER" ? "emp_chk" : "emp_cfo");
 
 const boxCls = (sev: "green" | "amber" | "red", active: boolean) =>
   sev === "red"
@@ -23,7 +26,7 @@ const boxCls = (sev: "green" | "amber" | "red", active: boolean) =>
     ? active ? "border-amber-500 bg-amber-400/25 ring-2 ring-amber-300" : "border-amber-500 bg-amber-400/10 hover:bg-amber-400/20"
     : active ? "border-emerald-600 bg-emerald-500/25 ring-2 ring-emerald-300" : "border-emerald-500 bg-emerald-500/10 hover:bg-emerald-500/20";
 
-export function DocumentXRayDrawer({ reqId, onClose, onChanged, onOpenPrivacyTrace }: Props) {
+export function DocumentXRayDrawer({ role, reqId, onClose, onChanged, onOpenPrivacyTrace }: Props) {
   const [data, setData] = React.useState<XRayPayload | null>(null);
   const [loading, setLoading] = React.useState(false);
   const [zoom, setZoom] = React.useState(1);
@@ -59,7 +62,13 @@ export function DocumentXRayDrawer({ reqId, onClose, onChanged, onOpenPrivacyTra
     if (form.reason.trim().length < 3) { toast.warning("Bắt buộc nhập lý do chỉnh sửa (≥ 3 ký tự)."); return; }
     setSaving(true);
     try {
-      const updated = await enterpriseApi.inlineEdit(reqId, { ...form, amount_requested: Number(form.amount_requested), reason: form.reason.trim() });
+      const updated = await enterpriseApi.inlineEdit(reqId, {
+        ...form,
+        amount_requested: Number(form.amount_requested),
+        reason: form.reason.trim(),
+        actor_id: actorIdForRole(role),
+        actor_role: role,
+      });
       setData(updated); setEditing(false); setForm((f) => ({ ...f, reason: "" }));
       await onChanged();
       toast.success("Đã cập nhật chứng từ & lưu vết Audit SHA-256.");
@@ -70,7 +79,7 @@ export function DocumentXRayDrawer({ reqId, onClose, onChanged, onOpenPrivacyTra
 
   const decide = async (action: "VERIFY" | "CLARIFY" | "BLOCK") => {
     try {
-      await enterpriseApi.decideRequest(reqId, action, `Thao tác từ Document X-Ray (${action})`);
+      await enterpriseApi.decideRequest(reqId, action, `Thao tác từ Document X-Ray (${action})`, actorIdForRole(role), role);
       await onChanged();
       setData(await enterpriseApi.getXRay(reqId));
       toast.success(action === "VERIFY" ? "Đã xác nhận hồ sơ sạch." : action === "BLOCK" ? "Đã khóa & báo cáo rủi ro cao." : "Đã yêu cầu bổ sung thông tin.");
@@ -82,10 +91,20 @@ export function DocumentXRayDrawer({ reqId, onClose, onChanged, onOpenPrivacyTra
   const isXml = data?.document?.source_format === "VNPT_INVOICE_XML";
   const isImage = data?.document && !isXml && /\.(png|jpg|jpeg|webp)$/i.test(data.document.file_name);
   const highlights: EvidenceHighlight[] = data?.evidence_highlights || [];
+  const xmlFieldCls = (fld: string) =>
+    `flex justify-between items-center gap-2 rounded-lg px-2.5 py-1.5 cursor-pointer transition-ui border ${
+      activeField === fld
+        ? "border-vnpt-blue bg-vnpt-ice text-vnpt-navy ring-2 ring-vnpt-blue/30"
+        : "border-transparent hover:bg-slate-50"
+    }`;
+  const canEdit =
+    data &&
+    data.request.status !== "APPROVED_PAID" &&
+    (role === "CHECKER" || (role === "REQUESTER" && (data.request.status === "SUBMITTED" || data.request.status === "CLARIFY_NEEDED")));
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/45 backdrop-blur-[1px]">
-      <div className="w-full max-w-6xl bg-white dark:bg-[#0F172A] h-full shadow-drawer flex flex-col">
+      <div role="dialog" aria-modal="true" aria-label="Document X-Ray" className="w-full max-w-6xl bg-white dark:bg-[#0F172A] h-full shadow-drawer flex flex-col">
         <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -124,23 +143,26 @@ export function DocumentXRayDrawer({ reqId, onClose, onChanged, onOpenPrivacyTra
                 <div style={{ width: `${Math.round(zoom * 100)}%`, maxWidth: zoom === 1 ? 540 : undefined }} className="relative bg-white rounded-lg shadow-md border border-slate-200 overflow-hidden shrink-0">
                   {isImage ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={data.document!.file_url} alt={data.document!.file_name} className="w-full h-auto block select-none" />
+                    <img src={apiUrl(data.document!.file_url)} alt={data.document!.file_name} className="w-full h-auto block select-none" />
                   ) : isXml ? (
                     <div className="p-6 text-slate-900 aspect-[3/4] flex flex-col justify-between bg-white">
                       <div>
                         <div className="h-2 w-full vnpt-accent-bar rounded-full mb-4" />
-                        <div className="flex justify-between mb-5">
+                        <div className="flex justify-between gap-2 mb-5">
                           <div>
                             <div className="inline-flex items-center gap-1.5 text-xs font-bold text-vnpt-blue"><FileCode2 className="w-4 h-4" /> HÓA ĐƠN ĐIỆN TỬ XML — VNPT INVOICE</div>
                             <div className="text-[11px] text-slate-500">Cấu trúc &lt;HDon&gt;&lt;DLHDon&gt;</div>
                           </div>
-                          <div className="text-right text-xs font-mono"><div>{data.document?.invoice_symbol}</div><div className="font-bold">#{data.document?.invoice_no}</div></div>
+                          <button type="button" onClick={() => setActiveField("invoice_no")} className={`text-right text-xs font-mono rounded-lg px-2.5 py-1 border cursor-pointer transition-ui ${activeField === "invoice_no" ? "border-vnpt-blue bg-vnpt-ice ring-2 ring-vnpt-blue/30" : "border-slate-200 hover:border-vnpt-blue"}`}>
+                            <div>{data.document?.invoice_symbol}</div>
+                            <div className="font-bold">#{data.document?.invoice_no}</div>
+                          </button>
                         </div>
-                        <div className="space-y-2 text-xs border-y border-slate-200 py-4">
-                          <div className="flex justify-between"><span className="text-slate-500">Đơn vị bán:</span><span className="font-bold">{data.document?.extracted.vendor_name}</span></div>
-                          <div className="flex justify-between"><span className="text-slate-500">MST:</span><span className="font-mono font-semibold">{data.document?.extracted.vendor_tax_id}</span></div>
-                          <div className="flex justify-between"><span className="text-slate-500">Số PO:</span><span className="font-mono font-semibold text-vnpt-blue">{data.document?.extracted.po_number || "—"}</span></div>
-                          <div className="flex justify-between"><span className="text-slate-500">STK nhận:</span><span className="font-mono font-semibold">{data.document?.extracted.recipient_account} ({data.document?.extracted.bank_code})</span></div>
+                        <div className="space-y-1 text-xs border-y border-slate-200 py-3">
+                          <button type="button" onClick={() => setActiveField("vendor_name")} className={`w-full ${xmlFieldCls("vendor_name")}`}><span className="text-slate-500">Đơn vị bán:</span><span className="font-bold text-right">{data.document?.extracted.vendor_name}</span></button>
+                          <button type="button" onClick={() => setActiveField("vendor_tax_id")} className={`w-full ${xmlFieldCls("vendor_tax_id")}`}><span className="text-slate-500">MST:</span><span className="font-mono font-semibold">{data.document?.extracted.vendor_tax_id}</span></button>
+                          <button type="button" onClick={() => setActiveField("po_number")} className={`w-full ${xmlFieldCls("po_number")}`}><span className="text-slate-500">Số PO:</span><span className="font-mono font-semibold text-vnpt-blue">{data.document?.extracted.po_number || "—"}</span></button>
+                          <button type="button" onClick={() => setActiveField("recipient_account")} className={`w-full ${xmlFieldCls("recipient_account")}`}><span className="text-slate-500">STK nhận:</span><span className="font-mono font-semibold">{data.document?.extracted.recipient_account} ({data.document?.extracted.bank_code})</span></button>
                         </div>
                         <div className="mt-4 space-y-2">
                           {(data.document?.extracted.line_items || []).map((li, i) => (
@@ -150,42 +172,44 @@ export function DocumentXRayDrawer({ reqId, onClose, onChanged, onOpenPrivacyTra
                           ))}
                         </div>
                       </div>
-                      <div className="border-t-2 border-emerald-500 pt-3 flex justify-between items-baseline">
+                      <button type="button" onClick={() => setActiveField("total_amount")} className={`w-full border-t-2 border-emerald-500 rounded-lg px-3 pt-3 pb-2 flex justify-between items-baseline cursor-pointer transition-ui ${activeField === "total_amount" ? "bg-emerald-50 ring-2 ring-emerald-400" : "hover:bg-emerald-50/50"}`}>
                         <span className="text-xs font-semibold text-slate-600">Tổng thanh toán:</span>
                         <span className="text-lg font-bold text-emerald-700 tabular-nums">{formatVND(Number(data.document?.extracted.total_amount || data.request.amount_requested))}</span>
-                      </div>
+                      </button>
                     </div>
                   ) : (
-                    <div className="p-10 text-center text-xs text-slate-500">Chờ TV1 tích hợp VNPT SmartReader để xem trích xuất ảnh/PDF ngoài bộ mẫu.</div>
+                    <div className="p-10 text-center text-xs text-slate-500">Chưa có bản xem trước trực quan cho định dạng tệp này.</div>
                   )}
-                  {highlights.map((h) => (
-                    <button
-                      key={h.field}
-                      type="button"
-                      onClick={() => setActiveField(activeField === h.field ? null : h.field)}
-                      style={{ left: `${h.bbox[0]}%`, top: `${h.bbox[1]}%`, width: `${h.bbox[2]}%`, height: `${h.bbox[3]}%` }}
-                      title={`${h.label_vi}: ${h.value}`}
-                      className={`absolute border-2 rounded cursor-pointer transition-ui ${boxCls(h.severity, activeField === h.field)}`}
-                    >
-                      {activeField === h.field ? <span className="absolute -top-6 left-0 whitespace-nowrap text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-900 text-white shadow">{h.label_vi}</span> : null}
-                    </button>
-                  ))}
+                  {isImage
+                    ? highlights.map((h) => (
+                        <button
+                          key={h.field}
+                          type="button"
+                          onClick={() => setActiveField(activeField === h.field ? null : h.field)}
+                          style={{ left: `${h.bbox[0]}%`, top: `${h.bbox[1]}%`, width: `${h.bbox[2]}%`, height: `${h.bbox[3]}%` }}
+                          title={`${h.label_vi}: ${h.value}`}
+                          className={`absolute border-2 rounded cursor-pointer transition-ui ${boxCls(h.severity, activeField === h.field)}`}
+                        >
+                          {activeField === h.field ? <span className="absolute -top-6 left-0 whitespace-nowrap text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-900 text-white shadow">{h.label_vi}</span> : null}
+                        </button>
+                      ))
+                    : null}
                 </div>
               </div>
             </div>
 
             <div className="lg:col-span-6 overflow-y-auto p-5 space-y-4">
               <div className={`rounded-xl p-4 border space-y-1.5 ${data.request.lane === "RED" ? "bg-lane-red-bg border-lane-red-border" : data.request.lane === "AMBER" ? "bg-lane-amber-bg border-lane-amber-border" : "bg-lane-green-bg border-lane-green-border"}`}>
-                <div className="text-xs font-bold uppercase text-slate-800">{data.request.lane === "RED" ? "Phân tích cảnh báo rủi ro (Risk X-Ray)" : data.request.lane === "AMBER" ? "Điểm cần Kế toán làm rõ" : "Kết quả kiểm tra tự động"}</div>
-                <ul className="space-y-1 text-sm text-slate-800">{data.reasons_vi.map((x, i) => <li key={i}>• {x}</li>)}</ul>
+                <div className="text-xs font-bold uppercase text-slate-800 dark:text-slate-100">{data.request.lane === "RED" ? "Phân tích cảnh báo rủi ro (Risk X-Ray)" : data.request.lane === "AMBER" ? "Điểm cần Kế toán làm rõ" : "Kết quả kiểm tra tự động"}</div>
+                <ul className="space-y-1 text-sm text-slate-800 dark:text-slate-100">{data.reasons_vi.map((x, i) => <li key={i}>• {x}</li>)}</ul>
               </div>
 
               {data.bank_change_diff ? (
-                <div className="rounded-xl border-2 border-red-300 bg-red-50/70 p-4 space-y-2">
-                  <div className="text-xs font-bold text-red-700 uppercase">So sánh STK nhà cung cấp</div>
+                <div className="rounded-xl border-2 border-red-300 dark:border-red-800 bg-red-50/70 dark:bg-red-950/25 p-4 space-y-2">
+                  <div className="text-xs font-bold text-red-700 dark:text-red-300 uppercase">So sánh STK nhà cung cấp</div>
                   <div className="grid grid-cols-2 gap-3 text-xs">
-                    <div className="bg-white rounded-lg p-3 border border-emerald-200"><div className="text-slate-500">Hồ sơ gốc xác minh</div><div className="font-mono font-bold text-emerald-700 text-sm">{data.bank_change_diff.stored_account}</div><div className="font-semibold">{data.bank_change_diff.stored_bank}</div></div>
-                    <div className="bg-white rounded-lg p-3 border border-red-300"><div className="text-slate-500">Trên chứng từ mới</div><div className="font-mono font-bold text-red-600 text-sm">{data.bank_change_diff.incoming_account}</div><div className="font-semibold text-red-700">{data.bank_change_diff.incoming_bank}</div></div>
+                    <div className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-lg p-3 border border-emerald-200 dark:border-emerald-800"><div className="text-slate-500 dark:text-slate-400">Hồ sơ gốc xác minh</div><div className="font-mono font-bold text-emerald-700 dark:text-emerald-400 text-sm">{data.bank_change_diff.stored_account}</div><div className="font-semibold text-slate-800 dark:text-slate-100">{data.bank_change_diff.stored_bank}</div></div>
+                    <div className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-lg p-3 border border-red-300 dark:border-red-800"><div className="text-slate-500 dark:text-slate-400">Trên chứng từ mới</div><div className="font-mono font-bold text-red-600 dark:text-red-400 text-sm">{data.bank_change_diff.incoming_account}</div><div className="font-semibold text-red-700 dark:text-red-300">{data.bank_change_diff.incoming_bank}</div></div>
                   </div>
                 </div>
               ) : null}
@@ -214,8 +238,10 @@ export function DocumentXRayDrawer({ reqId, onClose, onChanged, onOpenPrivacyTra
 
               <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-4 space-y-2.5 text-xs">
                 <div className="flex justify-between items-center">
-                  <span className="font-bold">Chỉnh sửa inline (lưu vết SHA-256)</span>
-                  <button type="button" onClick={() => setEditing((e) => !e)} className="inline-flex items-center gap-1 font-semibold text-vnpt-blue hover:underline"><Edit3 className="w-3.5 h-3.5" /> {editing ? "Hủy" : "Sửa"}</button>
+                  <span className="font-bold">Điều chỉnh thông tin chứng từ (lưu vết SHA-256)</span>
+                  {canEdit ? (
+                    <button type="button" onClick={() => setEditing((e) => !e)} className="inline-flex items-center gap-1 font-semibold text-vnpt-blue dark:text-sky-300 hover:underline"><Edit3 className="w-3.5 h-3.5" /> {editing ? "Hủy" : "Sửa"}</button>
+                  ) : null}
                 </div>
                 {editing ? (
                   <div className="space-y-2">
@@ -231,17 +257,23 @@ export function DocumentXRayDrawer({ reqId, onClose, onChanged, onOpenPrivacyTra
                 ) : null}
                 {data.history.slice(0, 4).map((h) => (
                   <div key={h.log_id} className="text-[11px] text-slate-500 flex justify-between border-t border-slate-100 dark:border-slate-800 pt-1.5">
-                    <span><strong>{h.action}</strong> bởi {h.actor_id}{h.diff?.reason ? ` — "${String(h.diff.reason)}"` : ""}</span>
+                    <span><strong>{auditActionLabel(h.action)}</strong> bởi {actorLabel(h.actor_id, h.actor_role)}{h.diff?.reason ? ` — "${String(h.diff.reason)}"` : ""}</span>
                     <span className="font-mono">{h.created_at.slice(11, 19)}</span>
                   </div>
                 ))}
               </div>
 
-              <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
-                <Button size="sm" className="flex-1 bg-emerald-600 hover:bg-emerald-700" disabled={data.request.lane === "RED" || data.request.status === "APPROVED_PAID"} onClick={() => decide("VERIFY")}>Chấp nhận trình lô</Button>
-                <Button size="sm" className="flex-1 bg-amber-500 hover:bg-amber-600" disabled={data.request.status === "APPROVED_PAID"} onClick={() => decide("CLARIFY")}>Yêu cầu bổ sung</Button>
-                <Button size="sm" variant="destructive" className="flex-1" disabled={data.request.status === "APPROVED_PAID"} onClick={() => decide("BLOCK")}>Khóa rủi ro</Button>
-              </div>
+              {role === "CHECKER" ? (
+                <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+                  <Button size="sm" className="flex-1 bg-emerald-600 hover:bg-emerald-700" disabled={data.request.lane === "RED" || data.request.status === "APPROVED_PAID"} onClick={() => decide("VERIFY")}>Chấp nhận trình lô</Button>
+                  <Button size="sm" className="flex-1 bg-amber-500 hover:bg-amber-600" disabled={data.request.status === "APPROVED_PAID"} onClick={() => decide("CLARIFY")}>Yêu cầu bổ sung</Button>
+                  <Button size="sm" variant="destructive" className="flex-1" disabled={data.request.status === "APPROVED_PAID"} onClick={() => decide("BLOCK")}>Khóa rủi ro</Button>
+                </div>
+              ) : (
+                <div className="pt-2 border-t border-slate-200 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400">
+                  Chế độ xem vai trò <strong>{role === "REQUESTER" ? "Nhân viên" : "CFO"}</strong> — chỉ Kế toán công nợ mới thực hiện xác nhận, yêu cầu bổ sung hoặc khóa rủi ro.
+                </div>
+              )}
             </div>
           </div>
         )}

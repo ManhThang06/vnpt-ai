@@ -18,9 +18,9 @@ const jetBrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "SafePay Enterprise — Quản trị Chi tiêu & Phòng thủ Giao dịch | VNPT AI Hackathon",
+  title: "SafePay Enterprise — Trợ lý AI Quản trị Chi tiêu & Phòng thủ Giao dịch",
   description:
-    "Kế thừa SafePay v0.2.1 — Nền tảng Trợ lý Tài chính, Đối soát 3-Way Match, Phê duyệt theo Lô & Bảo mật Zero-PII theo hệ sinh thái VNPT.",
+    "Nền tảng Trợ lý AI Tài chính, Bóc tách OCR & Đối soát 3-Way Match, Phê duyệt theo Lô và Bảo mật Zero-PII cho doanh nghiệp.",
 };
 
 // Inherited helper stripping browser extension hydration attributes
@@ -46,7 +46,7 @@ export default function RootLayout({
       </head>
       <body suppressHydrationWarning className="font-sans min-h-screen">
         {children}
-        <Toaster position="top-right" richColors closeButton />
+        <Toaster position="bottom-right" richColors closeButton />
       </body>
     </html>
   );

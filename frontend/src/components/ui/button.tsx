@@ -14,7 +14,7 @@ const buttonVariants = cva(
         outline:
           "border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-vnpt-blue hover:bg-vnpt-tint hover:text-vnpt-blue",
         secondary:
-          "bg-vnpt-ice text-vnpt-blue border border-blue-200 hover:bg-blue-100",
+          "bg-vnpt-ice text-vnpt-blue dark:text-sky-200 border border-blue-200 dark:border-sky-800 hover:bg-blue-100 dark:hover:bg-sky-900/50",
         ghost: "hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300",
       },
       size: {
