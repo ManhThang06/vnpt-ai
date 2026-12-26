@@ -111,3 +111,20 @@ export function privacyActionLabel(action: string): string {
   }
   return "Phân tích AI ẩn danh";
 }
+
+export function formatDateTimeVN(iso: string): string {
+  if (!iso) return "";
+  const normalized = /Z|[+-]\d{2}:\d{2}$/.test(iso) ? iso : `${iso.replace(" ", "T")}Z`;
+  const d = new Date(normalized);
+  if (Number.isNaN(d.getTime())) return iso.slice(0, 19).replace("T", " ");
+  return d.toLocaleString("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  });
+}

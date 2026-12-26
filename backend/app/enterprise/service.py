@@ -255,6 +255,13 @@ def ingest_single_document(
     e_rows = conn.execute("SELECT full_name FROM employees WHERE org_id = ?", (org_id,)).fetchall()
     p_rows = conn.execute("SELECT po_number FROM purchase_orders WHERE org_id = ?", (org_id,)).fetchall()
 
+    _STOP_VENDOR_WORDS = {"công", "cong", "cty", "tnhh", "cổ", "co", "cp", "doanh", "nhà", "nha", "khách", "khach", "cửa", "cua", "tổng", "tong", "tập", "tap"}
+    vendor_tokens = [r["legal_name"] for r in v_rows] + ([extracted.vendor_name] if extracted.vendor_name else [])
+    for vn in list(vendor_tokens):
+        short_vn = vn.split(" ")[0] if " " in vn else vn
+        if len(short_vn) >= 4 and short_vn.lower() not in _STOP_VENDOR_WORDS:
+            vendor_tokens.append(short_vn)
+
     trace = proxy.create_trace(
         source_action=source_action_label,
         raw_internal={
@@ -267,7 +274,7 @@ def ingest_single_document(
             "note": note,
             "raw_text": extracted.raw_text or note,
         },
-        vendor_names=[r["legal_name"] for r in v_rows] + ([extracted.vendor_name] if extracted.vendor_name else []),
+        vendor_names=vendor_tokens,
         employee_names=[r["full_name"] for r in e_rows],
         contract_refs=[r["po_number"] for r in p_rows] + ([po_number] if po_number else []),
         known_accounts=[r["account_number"] for r in v_rows] + ([extracted.recipient_account] if extracted.recipient_account else []),
@@ -372,8 +379,10 @@ def ingest_single_document(
         """,
         (req_id, final_intent, org_id, dept_id, uploaded_by, doc_id, po_row["po_id"] if po_row else None, vendor_row["vendor_id"] if vendor_row else None, req_type, category, vendor_name, extracted.recipient_account or "PENDING", extracted.bank_code or "N/A", amount_req, merged.amount_eligible, merged.policy_overage, extracted.invoice_date, inv_label, trace["trace_id"], note, source_type, merged.lane, merged.decision, merged.risk_score, json.dumps(merged.reasons_vi, ensure_ascii=False), json.dumps(merged.evidence_highlights, ensure_ascii=False), 1 if merged.ekyc_required else 0, status),
     )
+    audit_actor_id = "system" if merged.lane == "RED" else uploaded_by
+    audit_actor_role = "SYSTEM" if merged.lane == "RED" else actor_role
     append_audit_log(
-        conn, org_id, uploaded_by, actor_role, "BLOCK" if merged.lane == "RED" else "UPLOAD", "PAYMENT_REQUEST", req_id,
+        conn, org_id, audit_actor_id, audit_actor_role, "BLOCK" if merged.lane == "RED" else "UPLOAD", "PAYMENT_REQUEST", req_id,
         {"file_name": file_name, "source_type": source_type, "lane": merged.lane, "amount_requested": amount_req, "privacy_trace_id": trace["trace_id"], "triggered_rules": merged.triggered_rules},
     )
     return {

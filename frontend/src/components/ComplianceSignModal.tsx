@@ -62,7 +62,7 @@ export function ComplianceSignModal({ batch, selectedReqIds, impact, onClose, on
 
   return (
     <Dialog open onOpenChange={(o) => { if (!o && !submitting) onClose(); }}>
-      <DialogContent className="p-0">
+      <DialogContent className="p-0 max-h-[90vh] overflow-y-auto">
         <div className="h-1.5 w-full vnpt-accent-bar" />
         <div className="p-6 space-y-4">
           <DialogHeader>
