@@ -1,0 +1,90 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --surface-canvas: #F4F7FA;
+  --surface-card: #FFFFFF;
+  --surface-subtle: #F8FAFC;
+  --border-default: #DCE4EE;
+  --border-subtle: #EEF2F6;
+  --text-primary: #0F172A;
+  --text-secondary: #475569;
+  --text-muted: #64748B;
+}
+
+.dark {
+  --surface-canvas: #0B1220;
+  --surface-card: #111A2C;
+  --surface-subtle: #162137;
+  --border-default: #22324F;
+  --border-subtle: #1B2840;
+  --text-primary: #F1F5F9;
+  --text-secondary: #CBD5E1;
+  --text-muted: #94A3B8;
+}
+
+@theme inline {
+  --font-sans: var(--font-be-vietnam-pro), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+
+  /* VNPT Corporate & Digital Brand Palette */
+  --color-vnpt-navy: #002752;
+  --color-vnpt-deep: #0F2942;
+  --color-vnpt-blue: #005BAA;
+  --color-vnpt-blue-hover: #00448A;
+  --color-vnpt-cobalt: #0052CC;
+  --color-vnpt-cyan: #00A1E4;
+  --color-vnpt-ice: #E8F3FC;
+  --color-vnpt-tint: #EFF6FF;
+  --color-vnpt-canvas: #F4F7FA;
+
+  /* Adaptive Friction Lane Tokens */
+  --color-lane-green: #059669;
+  --color-lane-green-bg: #ECFDF5;
+  --color-lane-green-border: #A7F3D0;
+  --color-lane-amber: #D97706;
+  --color-lane-amber-bg: #FFFBEB;
+  --color-lane-amber-border: #FDE68A;
+  --color-lane-red: #DC2626;
+  --color-lane-red-bg: #FEF2F2;
+  --color-lane-red-border: #FECACA;
+
+  --shadow-card: 0 1px 2px 0 rgba(0, 39, 82, 0.04), 0 1px 3px 0 rgba(0, 39, 82, 0.06);
+  --shadow-drawer: -8px 0 32px -4px rgba(0, 39, 82, 0.14);
+  --shadow-modal: 0 20px 50px -12px rgba(0, 39, 82, 0.25);
+}
+
+@layer base {
+  body {
+    background-color: var(--surface-canvas);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+.vnpt-accent-bar {
+  background: linear-gradient(90deg, #002752 0%, #005BAA 55%, #00A1E4 100%);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.panel-card {
+  background-color: var(--surface-card);
+  border: 1px solid var(--border-default);
+}
+
+.transition-ui {
+  transition: background-color 160ms ease-out, border-color 160ms ease-out, color 160ms ease-out, box-shadow 160ms ease-out, transform 160ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .transition-ui,
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

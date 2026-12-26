@@ -1,0 +1,33 @@
+[{"stream_name":"stdout","time":12.265362796,"data":"Using CPU threads=4, cpu_count=4\n"}
+,{"stream_name":"stdout","time":12.555620932,"data":"Parameter Budget: {\"vocab_size\": 16000, \"tabular_input_dim\": 14, \"embedding_params\": 1074432, \"token_embedding_only\": 1024000, \"encoder_params\": 3159552, \"tabular_params\": 10432, \"fusion_heads_params\": 2245, \"total_params\": 4246661, \"tabular_only_params\": 10885, \"embedding_limit\": 2000000, \"total_limit\": 20000000, \"fp32_size_mb\": 16.2, \"est_onnx_int8_mb\": 4.05}\n"}
+,{"stream_name":"stdout","time":13.198572997,"data":"Loaded train=13600, val=2400\n"}
+,{"stream_name":"stdout","time":13.198615374,"data":"\n"}
+,{"stream_name":"stdout","time":13.198621122,"data":"=== Training cfg_a_balanced ===\n"}
+,{"stream_name":"stdout","time":160.730746358,"data":"[cfg_a_balanced] Ep 01/10 | loss=1.0437 | F1=0.9950 | BLK_rec=1.0000 | Stealth=1.0000 | FPR=0.0031\n"}
+,{"stream_name":"stdout","time":299.700481211,"data":"[cfg_a_balanced] Ep 02/10 | loss=0.2978 | F1=0.9908 | BLK_rec=0.9938 | Stealth=0.9926 | FPR=0.0083\n"}
+,{"stream_name":"stdout","time":437.978286564,"data":"[cfg_a_balanced] Ep 03/10 | loss=0.2832 | F1=0.9901 | BLK_rec=0.9958 | Stealth=0.9963 | FPR=0.0089\n"}
+,{"stream_name":"stdout","time":576.104863806,"data":"[cfg_a_balanced] Ep 04/10 | loss=0.2827 | F1=0.9824 | BLK_rec=0.9896 | Stealth=0.9890 | FPR=0.0167\n"}
+,{"stream_name":"stdout","time":714.96601729,"data":"[cfg_a_balanced] Ep 05/10 | loss=0.2814 | F1=0.9766 | BLK_rec=1.0000 | Stealth=1.0000 | FPR=0.0250\n"}
+,{"stream_name":"stdout","time":854.171533206,"data":"[cfg_a_balanced] Ep 06/10 | loss=0.2812 | F1=0.9818 | BLK_rec=1.0000 | Stealth=1.0000 | FPR=0.0177\n"}
+,{"stream_name":"stdout","time":991.638512403,"data":"[cfg_a_balanced] Ep 07/10 | loss=0.2797 | F1=0.9812 | BLK_rec=1.0000 | Stealth=1.0000 | FPR=0.0198\n"}
+,{"stream_name":"stdout","time":1128.592317809,"data":"[cfg_a_balanced] Ep 08/10 | loss=0.2798 | F1=0.9812 | BLK_rec=1.0000 | Stealth=1.0000 | FPR=0.0198\n"}
+,{"stream_name":"stdout","time":1265.392028248,"data":"[cfg_a_balanced] Ep 09/10 | loss=0.2793 | F1=0.9812 | BLK_rec=1.0000 | Stealth=1.0000 | FPR=0.0198\n"}
+,{"stream_name":"stdout","time":1402.708491906,"data":"[cfg_a_balanced] Ep 10/10 | loss=0.2796 | F1=0.9822 | BLK_rec=1.0000 | Stealth=1.0000 | FPR=0.0187\n"}
+,{"stream_name":"stdout","time":1402.708540279,"data":"[cfg_a_balanced] Early stopping at epoch 10 (best_epoch=6, best_score=0.97172)\n"}
+,{"stream_name":"stdout","time":1421.367935859,"data":"[cfg_a_balanced] Calibrated: MacroF1=0.9832 | BLK_rec=1.0000 | Stealth=1.0000 | FPR=0.0161 | FPR_PASS=0.0000 | FNR_PASS=0.0000\n"}
+,{"stream_name":"stdout","time":1421.367980957,"data":"\n"}
+,{"stream_name":"stdout","time":1421.367989448,"data":"\u003e\u003e\u003e Winning config: cfg_a_balanced (selection_score=0.98936)\n"}
+,{"stream_name":"stdout","time":1421.367995761,"data":"\n"}
+,{"stream_name":"stdout","time":1421.368000823,"data":"=== Training Tabular-Only Baseline ===\n"}
+,{"stream_name":"stdout","time":1444.347241338,"data":"[TabularOnly] Calibrated: MacroF1=0.9295 | BLK_rec=0.8063 | Stealth=0.6875 | FPR=0.0292\n"}
+,{"stream_name":"stdout","time":1444.347291767,"data":"\n"}
+,{"stream_name":"stdout","time":1444.347299079,"data":"=== Text-Only (Zero-Tabular) Diagnostic on Winner ===\n"}
+,{"stream_name":"stdout","time":1452.64865949,"data":"[TextOnlyDiag] MacroF1=0.6915 | BLK_rec=1.0000 | Stealth=1.0000 | FPR=0.0182\n"}
+,{"stream_name":"stdout","time":1452.692856873,"data":"All T09 CPU training outputs saved in /kaggle/working\n"}
+,{"stream_name":"stderr","time":1457.032098794,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":1457.032159891,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":1457.427604188,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":1457.427633908,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":1458.523839678,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":1459.881968686,"data":"[NbConvertApp] Writing 309971 bytes to __results__.html\n"}
+]
