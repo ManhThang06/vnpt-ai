@@ -26,7 +26,7 @@ def test_health_and_workspace_and_reset(ent_client: TestClient):
     body = eh.json()
     assert body["status"] == "ok"
     assert body["adapters"]["vnpt_ca"] == "sandbox_protocol"
-    assert body["adapters"]["vnpt_llm"] == "stub_pending_ai"
+    assert body["adapters"]["vnpt_llm"] in {"live_vnpt_llm", "fallback_gemini", "fallback_deterministic"}
 
     ws = ent_client.get("/api/workspace/state?role=CHECKER")
     assert ws.status_code == 200

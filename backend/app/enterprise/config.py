@@ -38,16 +38,24 @@ class EnterpriseSettings:
     vnpt_llm_enabled: bool = field(default_factory=lambda: _parse_bool(os.getenv("VNPT_LLM_ENABLED"), False))
     vnpt_llm_endpoint: str = field(default_factory=lambda: os.getenv("VNPT_LLM_ENDPOINT", ""))
     vnpt_llm_api_key: str = field(default_factory=lambda: os.getenv("VNPT_LLM_API_KEY", ""))
+    vnpt_llm_model: str = field(default_factory=lambda: os.getenv("VNPT_LLM_MODEL", "vnpt-llm-enterprise"))
+    vnpt_http_timeout_s: float = field(default_factory=lambda: float(os.getenv("VNPT_HTTP_TIMEOUT_S", "8.0")))
 
     vnpt_smartreader_enabled: bool = field(
         default_factory=lambda: _parse_bool(os.getenv("VNPT_SMARTREADER_ENABLED"), False)
     )
     vnpt_smartreader_endpoint: str = field(default_factory=lambda: os.getenv("VNPT_SMARTREADER_ENDPOINT", ""))
+    vnpt_smartreader_api_key: str = field(default_factory=lambda: os.getenv("VNPT_SMARTREADER_API_KEY", ""))
 
     vnpt_smartvoice_enabled: bool = field(
         default_factory=lambda: _parse_bool(os.getenv("VNPT_SMARTVOICE_ENABLED"), False)
     )
     vnpt_smartvoice_endpoint: str = field(default_factory=lambda: os.getenv("VNPT_SMARTVOICE_ENDPOINT", ""))
+    vnpt_smartvoice_api_key: str = field(default_factory=lambda: os.getenv("VNPT_SMARTVOICE_API_KEY", ""))
+
+    gatekeeper_enabled: bool = field(default_factory=lambda: _parse_bool(os.getenv("SAFEPAY_GATEKEEPER_ENABLED"), True))
+    gatekeeper_v2_onnx_path: str = field(default_factory=lambda: os.getenv("GATEKEEPER_V2_ONNX_PATH", ""))
+    gatekeeper_onnx_path: str = field(default_factory=lambda: os.getenv("GATEKEEPER_ONNX_PATH", ""))
 
     def ensure_dirs(self) -> None:
         self.uploads_dir.mkdir(parents=True, exist_ok=True)

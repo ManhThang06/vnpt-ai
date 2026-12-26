@@ -647,7 +647,13 @@ def handle_copilot_chat(conn: sqlite3.Connection, proxy: EnterprisePrivacyProxy,
         raw_internal={"user_query": message, "role": role, "departments_count": len(depts)},
         vendor_names=vendors, employee_names=emps,
     )
-    stub = vnpt_llm_stub.plan_or_answer(str(trace["masked_outbound"].get("user_query", "")), {"role": role})
+    qa_context = (
+        f"Câu hỏi: {trace['masked_outbound'].get('user_query', '')}\n"
+        f"Số liệu xác thực từ sổ cái: tổng đã chi={ledger['total_posted']} VND, "
+        f"bị chặn rủi ro={ledger['blocked_count']} hồ sơ ({ledger['blocked_total']} VND), "
+        f"tổng ngân sách quý còn lại={sum(d['budget_remaining'] for d in depts)} VND."
+    )
+    stub = vnpt_llm_stub.plan_or_answer(qa_context, {"role": role})
     norm_q = normalize_text(message)
     matched = [d for d in depts if normalize_text(d["name"]) in norm_q]
     target = matched if matched else depts
@@ -662,8 +668,12 @@ def handle_copilot_chat(conn: sqlite3.Connection, proxy: EnterprisePrivacyProxy,
     if any(k in norm_q for k in ("cao nhat", "lon nhat", "top")) and top_rows:
         t = top_rows[0]
         lines.append(f"Khoản chi hợp lệ cao nhất hiện tại: **{t['recipient_name']}** — **{format_vnd(int(t['amount_requested']))}** ({t['req_id']}).")
+    if stub.get("llm_text"):
+        answer_vi = f"{stub['llm_text']}\n\n---\n" + "\n".join(lines)
+    else:
+        answer_vi = "\n".join(lines)
     return {
-        "answer_vi": "\n".join(lines),
+        "answer_vi": answer_vi,
         "table": [{"dept_name": d["name"], "budget_quarterly": d["budget_quarterly"], "budget_spent": d["budget_spent"], "budget_remaining": d["budget_remaining"], "utilization_pct": d["utilization_pct"]} for d in target],
         "blocked_summary": {"blocked_count": ledger["blocked_count"], "blocked_total": ledger["blocked_total"]},
         "drill_links": [{"req_id": r["req_id"], "label": f"{r['req_id']} · {r['recipient_name']}", "amount": int(r["amount_requested"]), "lane": r["lane"]} for r in (list(blocked_rows) + list(top_rows))[:5]],

@@ -63,9 +63,17 @@ export function categoryLabel(cat: string): string {
 }
 
 export function adapterStatusMeta(status: string): { label: string; tone: "green" | "amber" | "blue" } {
-  if (status === "active_onnx") return { label: "ONNX đang chạy", tone: "green" };
+  if (status === "active_onnx" || status === "live_onnx_v1" || status === "live_onnx_v2") {
+    return { label: "ONNX đang chạy", tone: "green" };
+  }
+  if (status.startsWith("live_vnpt_")) {
+    return { label: "Live API VNPT", tone: "green" };
+  }
   if (status === "active_sandbox_protocol" || status === "sandbox_protocol") {
     return { label: "Sandbox chuẩn giao thức", tone: "blue" };
+  }
+  if (status.startsWith("fallback_")) {
+    return { label: "Dự phòng cục bộ (Auto-Fallback)", tone: "blue" };
   }
   if (status === "configured_pending_tv1_impl") {
     return { label: "Đã cấu hình · Chờ TV1", tone: "amber" };

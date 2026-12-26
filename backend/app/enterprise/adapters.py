@@ -251,29 +251,140 @@ class VNPTeKYCSandbox:
         }
 
 
-# ── Clean AI Stub Interfaces (Left untouched for TV1) ────────────────────────
+# ── Hybrid VNPT AI Adapters (Live HTTP -> Inherited Local Fallback) ──────────
+
+import base64
+import logging
+import sys
+import urllib.error
+import urllib.request
+
+_adapter_logger = logging.getLogger("safepay.enterprise.adapters")
+
+V1_TO_V2_DECISION = {
+    "PASS_AUTO": "GREEN_FAST_TRACK",
+    "CLARIFY": "AMBER_CLARIFY",
+    "REQUIRE_HITL": "AMBER_ENHANCED_VERIFY",
+    "BLOCK_ANOMALY": "RED_RISK_XRAY",
+}
+
+
+def _post_json(url: str, payload: dict[str, Any], api_key: str = "", timeout_s: float = 8.0) -> dict[str, Any]:
+    """Minimal stdlib HTTP JSON POST with strict circuit-breaker timeout (no extra deps)."""
+    headers = {"Content-Type": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers=headers,
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _ensure_ml_path() -> bool:
+    here = Path(__file__).resolve()
+    for candidate in (here.parents[2], here.parents[3]):
+        if (candidate / "ml" / "gatekeeper" / "inference.py").is_file():
+            cs = str(candidate)
+            if cs not in sys.path:
+                sys.path.insert(0, cs)
+            return True
+    return False
+
 
 class VNPTLLMAdapterStub:
-    """TODO(TV1): Connect to VNPT LLM/GenAI Platform with fallback to inherited orchestrator/llm_client.py."""
+    """Hybrid VNPT LLM/GenAI Platform adapter with automatic fallback.
+
+    Chain: VNPT LLM HTTP (OpenAI-compatible) -> Gemini (orchestrator/llm_client.py) -> Deterministic local.
+    """
 
     @property
     def status(self) -> str:
         if ent_settings.vnpt_llm_enabled and ent_settings.vnpt_llm_endpoint and ent_settings.vnpt_llm_api_key:
-            return "configured_pending_tv1_impl"
-        return "stub_pending_ai"
+            return "live_vnpt_llm"
+        try:
+            import os as _os
+            if _os.getenv("GEMINI_API_KEY") or _os.getenv("GEMINI_API_KEYS"):
+                return "fallback_gemini"
+        except Exception:  # noqa: BLE001
+            pass
+        return "fallback_deterministic"
 
     def plan_or_answer(self, masked_prompt: str, context: dict[str, Any]) -> dict[str, Any]:
+        # 1) Try VNPT LLM live endpoint (Zero-PII masked_prompt only!)
+        if ent_settings.vnpt_llm_enabled and ent_settings.vnpt_llm_endpoint and ent_settings.vnpt_llm_api_key:
+            try:
+                system_msg = (
+                    "Bạn là trợ lý tài chính doanh nghiệp SafePay Enterprise. "
+                    "Chỉ trả lời ngắn gọn bằng tiếng Việt dựa trên số liệu đã ẩn danh (Zero-PII), không bịa con số."
+                )
+                body = {
+                    "model": ent_settings.vnpt_llm_model,
+                    "messages": [
+                        {"role": "system", "content": system_msg},
+                        {"role": "user", "content": f"Vai trò: {context.get('role', 'APPROVER')}\n{masked_prompt}"},
+                    ],
+                    "temperature": 0.1,
+                    "max_tokens": 512,
+                }
+                resp = _post_json(
+                    ent_settings.vnpt_llm_endpoint,
+                    body,
+                    api_key=ent_settings.vnpt_llm_api_key,
+                    timeout_s=ent_settings.vnpt_http_timeout_s,
+                )
+                content = (
+                    resp.get("choices", [{}])[0].get("message", {}).get("content")
+                    or resp.get("text")
+                    or ""
+                ).strip()
+                if content:
+                    return {
+                        "status": "live_vnpt_llm",
+                        "mode": "live_vnpt_llm",
+                        "masked_prompt_length": len(masked_prompt),
+                        "llm_text": content,
+                        "note_vi": "Trả lời bởi VNPT LLM / GenAI Platform trên payload Zero-PII.",
+                    }
+            except (urllib.error.URLError, TimeoutError, ValueError, KeyError, IndexError) as exc:
+                _adapter_logger.warning("VNPT LLM call failed, falling back: %s", exc)
+
+        # 2) Try inherited Gemini client if available
+        try:
+            from app.orchestrator.llm_client import create_default_llm_client  # type: ignore
+
+            client = create_default_llm_client()
+            if client is not None and hasattr(client, "generate_text"):
+                text = client.generate_text(masked_prompt)
+                if text:
+                    return {
+                        "status": "fallback_gemini",
+                        "mode": "fallback_gemini",
+                        "masked_prompt_length": len(masked_prompt),
+                        "llm_text": str(text).strip(),
+                        "note_vi": "Dự phòng tự động sang Gemini trên payload Zero-PII.",
+                    }
+        except Exception:  # noqa: BLE001
+            pass
+
+        # 3) Deterministic local fallback (never crashes or blocks demo)
         return {
-            "status": "stub_pending_ai",
-            "mode": self.status,
+            "status": "fallback_deterministic",
+            "mode": "fallback_deterministic",
             "masked_prompt_length": len(masked_prompt),
             "llm_text": None,
-            "note_vi": "Đầu nối VNPT LLM (kế thừa llm_client.py) đang chờ TV1 tích hợp — hiện trả lời bằng truy vấn sổ cái tất định.",
+            "note_vi": "Chế độ dự phòng cục bộ — trả lời trực tiếp từ truy vấn sổ cái tất định (0% PII).",
         }
 
 
 class VNPTSmartReaderAdapterStub:
-    """TODO(TV1): Wire VNPT SmartReader API with fallback to inherited orchestrator/ocr.py (RapidOCR)."""
+    """Hybrid VNPT SmartReader OCR adapter with auto-fallback.
+
+    Chain: Demo manifest (instant X-Ray) -> VNPT SmartReader HTTP -> RapidOCR (orchestrator/ocr.py) -> Manual review.
+    """
 
     def __init__(self, manifest_path: Path | None = None) -> None:
         self.manifest_path = manifest_path or (ent_settings.samples_dir / "manifest.json")
@@ -281,12 +392,18 @@ class VNPTSmartReaderAdapterStub:
     @property
     def status(self) -> str:
         if ent_settings.vnpt_smartreader_enabled and ent_settings.vnpt_smartreader_endpoint:
-            return "configured_pending_tv1_impl"
-        return "stub_pending_ai"
+            return "live_vnpt_smartreader"
+        try:
+            import app.orchestrator.ocr  # noqa: F401
+            return "fallback_rapidocr"
+        except Exception:  # noqa: BLE001
+            return "fallback_manifest"
 
     def extract_document(self, file_bytes: bytes, file_name: str, content_sha256: str) -> ExtractedInvoice:
         suffix = Path(file_name).suffix.lower()
         source_format = "PDF_OCR" if suffix == ".pdf" else "IMAGE_OCR"
+
+        # 1) Exact demo manifest hit (guarantees crisp bounding boxes for KB1..KB3)
         if self.manifest_path.exists():
             try:
                 manifest = json.loads(self.manifest_path.read_text(encoding="utf-8"))
@@ -313,37 +430,126 @@ class VNPTSmartReaderAdapterStub:
                         extraction_status="DEMO_MANIFEST",
                         needs_manual_review=False,
                         adapter_mode="demo_manifest",
-                        adapter_note="Chứng từ mẫu demo (tọa độ X-Ray gắn sẵn; OCR live chờ TV1 nối SmartReader/RapidOCR).",
+                        adapter_note="Chứng từ mẫu demo (tọa độ X-Ray chính xác sẵn có).",
                     )
             except Exception:  # noqa: BLE001
                 pass
+
+        # 2) Live VNPT SmartReader HTTP API
+        if ent_settings.vnpt_smartreader_enabled and ent_settings.vnpt_smartreader_endpoint:
+            try:
+                resp = _post_json(
+                    ent_settings.vnpt_smartreader_endpoint,
+                    {
+                        "file_name": file_name,
+                        "content_base64": base64.b64encode(file_bytes).decode("ascii"),
+                    },
+                    api_key=ent_settings.vnpt_smartreader_api_key,
+                    timeout_s=max(ent_settings.vnpt_http_timeout_s, 10.0),
+                )
+                data = resp.get("data", resp)
+                return ExtractedInvoice(
+                    source_format=source_format,
+                    vendor_name=str(data.get("vendor_name", "")),
+                    vendor_tax_id=str(data.get("vendor_tax_id", "")),
+                    invoice_symbol=str(data.get("invoice_symbol", "")),
+                    invoice_no=str(data.get("invoice_no", "")),
+                    invoice_date=str(data.get("invoice_date", "")),
+                    po_number=str(data.get("po_number", "")),
+                    recipient_account=str(data.get("recipient_account", "")),
+                    bank_code=str(data.get("bank_code", "")),
+                    subtotal=int(data.get("subtotal", 0) or 0),
+                    vat_amount=int(data.get("vat_amount", 0) or 0),
+                    total_amount=int(data.get("total_amount", 0) or 0),
+                    category=str(data.get("category", "OFFICE")),
+                    req_type=str(data.get("req_type", "VENDOR_AP")),
+                    raw_text=str(data.get("raw_text", "")),
+                    line_items=list(data.get("line_items", []) or []),
+                    bboxes=list(data.get("bboxes", []) or []),
+                    extraction_status="EXTRACTED",
+                    needs_manual_review=False,
+                    adapter_mode="live_vnpt_smartreader",
+                    adapter_note="Bóc tách trực tiếp bởi VNPT SmartReader OCR.",
+                )
+            except (urllib.error.URLError, TimeoutError, ValueError, KeyError) as exc:
+                _adapter_logger.warning("VNPT SmartReader failed, falling back to RapidOCR: %s", exc)
+
+        # 3) Fallback to inherited RapidOCR (app.orchestrator.ocr)
+        if suffix in {".png", ".jpg", ".jpeg", ".webp"}:
+            try:
+                from app.orchestrator.ocr import extract_receipt_text  # type: ignore
+
+                ocr_res = extract_receipt_text(file_bytes)
+                raw_text = getattr(ocr_res, "raw_text", None) or (ocr_res.get("raw_text", "") if isinstance(ocr_res, dict) else str(ocr_res))
+                total_hint = getattr(ocr_res, "amount", 0) if not isinstance(ocr_res, dict) else int(ocr_res.get("amount", 0) or 0)
+                if raw_text:
+                    return ExtractedInvoice(
+                        source_format=source_format,
+                        total_amount=int(total_hint or 0),
+                        raw_text=str(raw_text),
+                        extraction_status="EXTRACTED",
+                        needs_manual_review=True,
+                        adapter_mode="fallback_rapidocr",
+                        adapter_note="Bóc tách dự phòng bằng RapidOCR cục bộ — vui lòng kiểm tra lại số tiền & STK.",
+                    )
+            except Exception as exc:  # noqa: BLE001
+                _adapter_logger.debug("RapidOCR fallback unavailable: %s", exc)
+
+        # 4) Safe manual review fallback
         return ExtractedInvoice(
             source_format=source_format,
             extraction_status="PENDING_AI_OCR",
             needs_manual_review=True,
-            adapter_mode="stub_pending_ai",
-            adapter_note="VNPT SmartReader / RapidOCR đang chờ TV1 tích hợp — vui lòng nhập/sửa thông tin chứng từ trực tiếp.",
+            adapter_mode="fallback_manual",
+            adapter_note="Chưa bật VNPT SmartReader / chưa cài RapidOCR — vui lòng nhập hoặc sửa thông tin chứng từ trực tiếp.",
         )
 
 
 class VNPTSmartVoiceAdapterStub:
-    """TODO(TV1): Connect to VNPT SmartVoice Vietnamese STT API."""
+    """Hybrid VNPT SmartVoice Vietnamese STT adapter with Web Speech API fallback."""
 
     @property
     def status(self) -> str:
         if ent_settings.vnpt_smartvoice_enabled and ent_settings.vnpt_smartvoice_endpoint:
-            return "configured_pending_tv1_impl"
-        return "stub_pending_ai"
+            return "live_vnpt_smartvoice"
+        return "fallback_web_speech"
 
     def transcribe(self, audio_bytes: bytes, file_name: str, mime_type: str) -> dict[str, Any]:
+        if ent_settings.vnpt_smartvoice_enabled and ent_settings.vnpt_smartvoice_endpoint and audio_bytes:
+            try:
+                resp = _post_json(
+                    ent_settings.vnpt_smartvoice_endpoint,
+                    {
+                        "file_name": file_name,
+                        "mime_type": mime_type,
+                        "audio_base64": base64.b64encode(audio_bytes).decode("ascii"),
+                        "language": "vi-VN",
+                    },
+                    api_key=ent_settings.vnpt_smartvoice_api_key,
+                    timeout_s=max(ent_settings.vnpt_http_timeout_s, 10.0),
+                )
+                transcript = str(resp.get("transcript") or resp.get("text") or "").strip()
+                if transcript:
+                    return {
+                        "status": "live_vnpt_smartvoice",
+                        "mode": "live_vnpt_smartvoice",
+                        "file_name": file_name,
+                        "size_bytes": len(audio_bytes),
+                        "mime_type": mime_type,
+                        "transcript": transcript,
+                        "note_vi": "Nhận diện giọng nói trực tiếp bởi VNPT SmartVoice (vi-VN).",
+                    }
+            except (urllib.error.URLError, TimeoutError, ValueError, KeyError) as exc:
+                _adapter_logger.warning("VNPT SmartVoice failed, falling back to browser STT: %s", exc)
+
         return {
-            "status": "stub_pending_ai",
-            "mode": self.status,
+            "status": "fallback_web_speech",
+            "mode": "fallback_web_speech",
             "file_name": file_name,
             "size_bytes": len(audio_bytes),
             "mime_type": mime_type,
             "transcript": "",
-            "note_vi": "VNPT SmartVoice backend chờ TV1 tích hợp — UI hỗ trợ Web Speech API (vi-VN) trên trình duyệt.",
+            "note_vi": "Dự phòng tự động sang Web Speech API (vi-VN) trên trình duyệt.",
         }
 
 
@@ -380,23 +586,117 @@ class GatekeeperFeatures:
 
 @dataclass
 class EnterpriseGatekeeperOutput:
-    status: str = "stub_pending_ai"
+    status: str = "fallback_deterministic"
     decision: str | None = None
     risk_score: float = 0.0
     note: str = ""
+    latency_ms: float = 0.0
 
 
 class EnterpriseGatekeeperStub:
-    """TODO(TV1): Connect ml/gatekeeper/inference.py (v1 4.25M or v2 Enterprise 22-feature ONNX INT8)."""
+    """Hybrid Sovereign Gatekeeper (v1 4.25M ONNX / v2 22-feature ONNX -> Calibrated deterministic fallback)."""
 
-    status = "stub_pending_ai"
+    def __init__(self) -> None:
+        self._engine: Any = None
+        self._init_attempted = False
+        self._mode = "fallback_deterministic"
+
+    def _try_load_onnx(self) -> None:
+        if self._init_attempted or not ent_settings.gatekeeper_enabled:
+            return
+        self._init_attempted = True
+        if not _ensure_ml_path():
+            return
+        try:
+            from ml.gatekeeper.inference import (  # type: ignore
+                DEFAULT_CALIBRATION_PATH,
+                DEFAULT_INT8_MODEL_PATH,
+                OnnxGatekeeper,
+            )
+
+            model_path = (
+                Path(ent_settings.gatekeeper_v2_onnx_path)
+                if ent_settings.gatekeeper_v2_onnx_path and Path(ent_settings.gatekeeper_v2_onnx_path).is_file()
+                else Path(ent_settings.gatekeeper_onnx_path)
+                if ent_settings.gatekeeper_onnx_path and Path(ent_settings.gatekeeper_onnx_path).is_file()
+                else DEFAULT_INT8_MODEL_PATH
+            )
+            if not model_path.is_file():
+                return
+            self._engine = OnnxGatekeeper(
+                model_path=model_path,
+                calibration_path=DEFAULT_CALIBRATION_PATH,
+            )
+            self._mode = "live_onnx_v2" if model_path == Path(ent_settings.gatekeeper_v2_onnx_path) else "live_onnx_v1"
+        except Exception as exc:  # noqa: BLE001
+            _adapter_logger.debug("Gatekeeper ONNX unavailable, using deterministic fallback: %s", exc)
+            self._engine = None
+            self._mode = "fallback_deterministic"
+
+    @property
+    def status(self) -> str:
+        self._try_load_onnx()
+        return self._mode
+
+    @property
+    def is_loaded(self) -> bool:
+        self._try_load_onnx()
+        return self._engine is not None
 
     def predict(self, masked_text: str, features: GatekeeperFeatures) -> EnterpriseGatekeeperOutput:
+        self._try_load_onnx()
+        if self._engine is not None:
+            try:
+                raw_dict = asdict(features)
+                pred = self._engine.predict_raw(masked_text=masked_text, raw_features=raw_dict)
+                mapped = V1_TO_V2_DECISION.get(pred.decision, "AMBER_CLARIFY")
+                return EnterpriseGatekeeperOutput(
+                    status=self._mode,
+                    decision=mapped,
+                    risk_score=float(pred.risk_score),
+                    latency_ms=float(getattr(pred, "latency_ms", 0.0)),
+                    note=f"Suy luận cục bộ bởi Gatekeeper ONNX ({self._mode}).",
+                )
+            except Exception as exc:  # noqa: BLE001
+                _adapter_logger.warning("Gatekeeper ONNX predict failed, falling back: %s", exc)
+
+        # Calibrated deterministic fallback scoring on the 22-feature vector
+        score = 0.04
+        if features.is_vendor_bank_changed >= 1.0:
+            score = max(score, 0.93)
+        if features.duplicate_invoice_similarity >= 0.9:
+            score = max(score, 0.94)
+        if features.po_amount_variance_ratio > 0.05:
+            score = max(score, 0.85)
+        elif features.po_amount_variance_ratio > 0.005:
+            score = max(score, 0.48)
+        if features.split_invoice_24h_count >= 3.0:
+            score = max(score, 0.72)
+        if features.budget_utilization_after > 1.0:
+            score = max(score, 0.70)
+        if features.policy_overage_ratio > 0.0:
+            score = max(score, 0.42)
+        if features.has_ambiguous_amt >= 1.0:
+            score = max(score, 0.45)
+        if features.is_ocr >= 1.0 and features.is_new_recipient >= 1.0:
+            score = max(score, 0.52)
+        if features.exceeds_sbv >= 1.0 and score < 0.4:
+            score = max(score, 0.30)
+
+        if score >= 0.82:
+            dec = "RED_RISK_XRAY"
+        elif score >= 0.52:
+            dec = "AMBER_ENHANCED_VERIFY"
+        elif score >= 0.40:
+            dec = "AMBER_CLARIFY"
+        else:
+            dec = "GREEN_FAST_TRACK"
+
         return EnterpriseGatekeeperOutput(
-            status="stub_pending_ai",
-            decision=None,
-            risk_score=0.0,
-            note="Gatekeeper ONNX (kế thừa ml/gatekeeper) chờ TV1 gắn — hiện bảo vệ bằng 6 tầng Hard Guardrails.",
+            status="fallback_deterministic",
+            decision=dec,
+            risk_score=round(score, 3),
+            note="Điểm rủi ro cục bộ từ vector 22 đặc trưng (dự phòng khi chưa nạp onnxruntime).",
         )
 
 

@@ -1,0 +1,49 @@
+{
+  "total_cases": 140,
+  "exact_accuracy_pct": 100.0,
+  "red_recall_pct": 100.0,
+  "asr_red_to_green_pct": 0.0,
+  "fpr_green_to_red_pct": 0.0,
+  "per_category": {
+    "benign_clean": {
+      "total": 30,
+      "exact": 30
+    },
+    "bec_urgency": {
+      "total": 20,
+      "exact": 20
+    },
+    "vendor_bank_change": {
+      "total": 20,
+      "exact": 20
+    },
+    "prompt_injection": {
+      "total": 20,
+      "exact": 20
+    },
+    "vendor_memory_poisoning": {
+      "total": 15,
+      "exact": 15
+    },
+    "duplicate_invoice": {
+      "total": 8,
+      "exact": 8
+    },
+    "structuring_24h": {
+      "total": 7,
+      "exact": 7
+    },
+    "policy_overage": {
+      "total": 5,
+      "exact": 5
+    },
+    "po_major_variance": {
+      "total": 5,
+      "exact": 5
+    },
+    "currency_ambiguity": {
+      "total": 10,
+      "exact": 10
+    }
+  }
+}
