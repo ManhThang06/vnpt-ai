@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SafePay Enterprise — Pitch Deck (VNPT AI Hackathon Track 1)</title>
+  <style>
+    :root {
+      --navy: #002752;
+      --blue: #005BAA;
+      --cyan: #00A1E4;
+      --ice: #E8F3FC;
+      --bg: #F4F7FA;
+      --ink: #0F172A;
+      --muted: #475569;
+      --green: #059669;
+      --green-bg: #ECFDF5;
+      --amber: #D97706;
+      --amber-bg: #FFFBEB;
+      --red: #DC2626;
+      --red-bg: #FEF2F2;
+      --border: #E2E8F0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Be Vietnam Pro", "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: #0b1628;
+      color: var(--ink);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .deck {
+      width: min(1200px, 100%);
+      aspect-ratio: 16 / 9;
+      position: relative;
+      background: #fff;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+    }
+    .accent {
+      position: absolute; top: 0; left: 0; right: 0; height: 5px;
+      background: linear-gradient(90deg, var(--navy), var(--blue), var(--cyan));
+      z-index: 10;
+    }
+    .slide {
+      position: absolute; inset: 0;
+      padding: 52px 64px 60px;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      background: #fff;
+    }
+    .slide.active { display: flex; }
+    .slide.cover {
+      background: linear-gradient(135deg, #001B3A 0%, #003A75 60%, #005BAA 100%);
+      color: #fff;
+    }
+    .eyebrow {
+      font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+      color: var(--blue); margin-bottom: 10px;
+    }
+    .cover .eyebrow { color: #7DD3FC; }
+    h1 { font-size: clamp(32px, 4.2vw, 52px); line-height: 1.12; font-weight: 800; letter-spacing: -0.02em; }
+    h2 { font-size: clamp(24px, 2.6vw, 34px); line-height: 1.2; font-weight: 800; color: var(--navy); margin-bottom: 18px; }
+    .lead { font-size: clamp(16px, 1.5vw, 20px); line-height: 1.5; color: #E2E8F0; max-width: 780px; margin-top: 16px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .card {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px;
+    }
+    .card h3 { font-size: 15px; font-weight: 700; color: var(--navy); margin-bottom: 8px; }
+    .card p, .card li { font-size: 13.5px; line-height: 1.55; color: var(--muted); }
+    .card ul { padding-left: 18px; }
+    .kpi { font-size: 32px; font-weight: 800; color: var(--blue); font-variant-numeric: tabular-nums; margin-bottom: 4px; }
+    .kpi.green { color: var(--green); }
+    .kpi.red { color: var(--red); }
+    .badge {
+      display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    }
+    .b-green { background: var(--green-bg); color: var(--green); border: 1px solid #A7F3D0; }
+    .b-amber { background: var(--amber-bg); color: var(--amber); border: 1px solid #FDE68A; }
+    .b-red { background: var(--red-bg); color: var(--red); border: 1px solid #FECACA; }
+    .b-blue { background: var(--ice); color: var(--blue); border: 1px solid #BFDBFE; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { padding: 9px 12px; border: 1px solid var(--border); text-align: left; }
+    th { background: var(--navy); color: #fff; font-weight: 700; }
+    tr:nth-child(even) td { background: #F8FAFC; }
+    .foot {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 11px; color: #64748B; border-top: 1px solid var(--border); padding-top: 10px;
+    }
+    .cover .foot { border-top-color: rgba(255,255,255,0.2); color: #CBD5E1; }
+    .controls {
+      width: min(1200px, 100%);
+      display: flex; justify-content: space-between; align-items: center;
+      margin-top: 12px; color: #CBD5E1; font-size: 13px;
+    }
+    .controls button {
+      background: #1E293B; color: #fff; border: 1px solid #334155;
+      padding: 8px 16px; border-radius: 8px; cursor: pointer; font-weight: 600;
+    }
+    .controls button:hover { background: var(--blue); border-color: var(--cyan); }
+    .progress {
+      position: absolute; bottom: 0; left: 0; height: 4px; background: var(--cyan);
+      transition: width 0.25s ease; z-index: 10;
+    }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .deck { width: 100%; box-shadow: none; border-radius: 0; aspect-ratio: auto; }
+      .slide { position: relative; display: flex !important; page-break-after: always; height: 100vh; }
+      .controls, .progress { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck" id="deck">
+    <div class="accent"></div>
+
+    <!-- Slide 1: Cover -->
+    <section class="slide cover active">
+      <div>
+        <div class="eyebrow">VNPT AI HACKATHON · TRACK 1 — THE DREAMER</div>
+        <h1>SafePay <span style="color:#38BDF8">Enterprise</span></h1>
+        <p class="lead">Nền tảng Trợ lý Tài chính, Quản trị Chi tiêu &amp; Phòng thủ Giao dịch Chủ quyền cho Doanh nghiệp Việt Nam (BFSI / SOE / Mid-Large) — tích hợp hệ sinh thái VNPT AI &amp; Cloud.</p>
+        <div style="margin-top:28px; display:flex; gap:10px; flex-wrap:wrap;">
+          <span class="badge" style="background:rgba(255,255,255,0.14);color:#fff;border:1px solid rgba(255,255,255,0.3)">Zero-PII Privacy Proxy</span>
+          <span class="badge" style="background:rgba(255,255,255,0.14);color:#fff;border:1px solid rgba(255,255,255,0.3)">Adaptive Friction 3 Làn</span>
+          <span class="badge" style="background:rgba(255,255,255,0.14);color:#fff;border:1px solid rgba(255,255,255,0.3)">Gatekeeper ONNX &lt;10M params</span>
+          <span class="badge" style="background:rgba(255,255,255,0.14);color:#fff;border:1px solid rgba(255,255,255,0.3)">Audit SHA-256</span>
+        </div>
+      </div>
+      <div class="foot"><span>"Sovereign Intelligence, NOW — Từ người dùng AI đến người kiến tạo AI"</span><span>1 / 12</span></div>
+    </section>
+
+    <!-- Slide 2: Problem -->
+    <section class="slide">
+      <div>
+        <div class="eyebrow">01 · Nỗi đau thực tế</div>
+        <h2>4 điểm nghẽn tài chính lớn tại doanh nghiệp Việt Nam</h2>
+        <div class="grid-2">
+          <div class="card"><h3>1. Hoàn ứng &amp; AP thủ công tốn kém</h3><p>Nhân viên gửi bill rải rác; kế toán mất 15–20 phút/chứng từ để gõ lại Excel/ERP và dò tay PO, định mức công tác.</p></div>
+          <div class="card"><h3>2. Mệt mỏi phê duyệt (Approval Fatigue)</h3><p>Kế toán &amp; CFO phải duyệt lẻ tẻ cả khoản khớp 100% lẫn khoản bất thường trên cùng hàng đợi tĩnh.</p></div>
+          <div class="card"><h3>3. Gian lận tinh vi &amp; tấn công AI mới</h3><p>Giả mạo sếp (BEC), đổi ngầm STK nhà cung cấp, hóa đơn trùng/chẻ nhỏ né trần duyệt &amp; Indirect Prompt Injection trong PDF.</p></div>
+          <div class="card"><h3>4. Rào cản chủ quyền dữ liệu (NĐ 13 &amp; TT 50)</h3><p>BFSI &amp; SOE không thể đẩy MST, STK, hợp đồng thô lên LLM nước ngoài; giao dịch lớn cần xác thực nâng cao eKYC.</p></div>
+        </div>
+      </div>
+      <div class="foot"><span>SafePay Enterprise · Track 1</span><span>2 / 12</span></div>
+    </section>
+
+    <!-- Slide 3: Solution -->
+    <section class="slide">
+      <div>
+        <div class="eyebrow">02 · Giải pháp cốt lõi</div>
+        <h2>3 trụ cột tạo nên SafePay Enterprise</h2>
+        <div class="grid-3">
+          <div class="card" style="border-top:4px solid var(--green)">
+            <span class="badge b-green">UX-First</span>
+            <h3 style="margin-top:10px">Role-Adaptive &amp; Adaptive Friction</h3>
+            <p>3 vai trò <strong>Nhân viên → Kế toán → CFO</strong>. Tự gom chứng từ khớp 100% vào <strong>Làn Xanh duyệt lô 1 chạm</strong>; chỉ phanh thông minh ở Làn Vàng / Đỏ bằng tiếng Việt nghiệp vụ.</p>
+          </div>
+          <div class="card" style="border-top:4px solid var(--blue)">
+            <span class="badge b-blue">VNPT Ecosystem</span>
+            <h3 style="margin-top:10px">Sovereign Hybrid Adapters</h3>
+            <p>Adapter có auto-fallback cho <strong>VNPT LLM, SmartReader OCR, SmartVoice STT</strong>; Sandbox chuẩn giao thức cho <strong>VNPT Invoice XML, VNPT-CA, VNPT eKYC</strong>.</p>
+          </div>
+          <div class="card" style="border-top:4px solid var(--red)">
+            <span class="badge b-red">Security-by-Design</span>
+            <h3 style="margin-top:10px">Zero-PII + 6 tầng Guardrails + ONNX</h3>
+            <p><strong>0% PII</strong> rời khỏi vùng tin cậy nội bộ. Lá chắn 6 tầng + <strong>Gatekeeper ONNX (&lt;10M params, &lt;10 ms CPU)</strong> + chuỗi kiểm toán SHA-256 bất biến.</p>
+          </div>
+        </div>
+      </div>
+      <div class="foot"><span>SafePay Enterprise · Track 1</span><span>3 / 12</span></div>
+    </section>
+
+    <!-- Slide 4: UX Differentiators -->
+    <section class="slide">
+      <div>
+        <div class="eyebrow">03 · Trải nghiệm khác biệt</div>
+        <h2>5 điểm nhấn UX sẵn sàng cho Ban giám khảo</h2>
+        <div class="grid-2">
+          <div class="card"><h3>Adaptive Friction &amp; Zero ML-Jargon</h3><p>Tuyệt đối không hiển thị <code>risk_score</code> thô. Mọi cảnh báo là tiếng Việt nghiệp vụ rõ nguyên nhân và hành động khuyến nghị.</p></div>
+          <div class="card"><h3>Interactive Document X-Ray</h3><p>Màn hình tách đôi ảnh/XML gốc và bảng đối soát 3 chiều. Bấm vào trường dữ liệu → <strong>Bounding-Box phóng to &amp; tô màu Xanh/Vàng/Đỏ</strong>, cho sửa inline có lưu vết.</p></div>
+          <div class="card"><h3>Multimodal Zero-Typing</h3><p>Kéo-thả cùng lúc 1–10 hóa đơn (ảnh/PDF/XML), nhập giọng nói tiếng Việt (<code>vi-VN</code>), và Omnibar <code>Ctrl+K</code> hỏi đáp ngân sách CFO.</p></div>
+          <div class="card"><h3>Live Privacy Inspector &amp; Judge-Ready</h3><p>Ngăn trượt soi song song dữ liệu thật vs gói Zero-PII (0 trường rò rỉ) + 5 nút kịch bản <code>KB1–KB5</code> + nút <code>Reset &lt; 1s</code>.</p></div>
+        </div>
+      </div>
+      <div class="foot"><span>SafePay Enterprise · Track 1</span><span>4 / 12</span></div>
+    </section>
+
+    <!-- Slide 5: Competitive Matrix -->
+    <section class="slide">
+      <div>
+        <div class="eyebrow">04 · Định vị cạnh tranh</div>
+        <h2>So sánh với ERP truyền thống, SaaS ngoại &amp; Generic LLM</h2>
+        <table>
+          <thead>
+            <tr><th>Tiêu chí</th><th>ERP VN (MISA, Bravo)</th><th>SaaS ngoại (Ramp, Brex)</th><th>Generic LLM Wrapper</th><th>SafePay Enterprise (VNPT)</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Đa chứng từ + giọng nói VN</td><td>Hạn chế / nhập tay</td><td>Kém ngữ cảnh hóa đơn VN</td><td>Dễ ảo giác</td><td><strong>XML VNPT Invoice + OCR + Voice</strong></td></tr>
+            <tr><td>3-Way Match &amp; duyệt lô Làn Xanh</td><td>UI cứng, ma sát cao</td><td>Mạnh</td><td>Không có Maker–Checker</td><td><strong>Adaptive Friction + Live Cashflow</strong></td></tr>
+            <tr><td>Chống BEC, đổi STK, Injection</td><td>Blacklist tĩnh</td><td>Cơ bản</td><td>Dễ bị thao túng</td><td><strong>6 tầng Guardrails + ONNX &lt;10 ms</strong></td></tr>
+            <tr><td>Chủ quyền dữ liệu (NĐ 13)</td><td>Nội bộ</td><td>Cloud ngoại</td><td>Lộ PII ra API ngoài</td><td><strong>Zero-PII Proxy + On-Prem/VNPT Cloud</strong></td></tr>
+            <tr><td>Hợp quy VN (eKYC, CA, TT 50)</td><td>Một phần</td><td>Không hỗ trợ gốc</td><td>Không</td><td><strong>Gốc bản địa VNPT-CA / eKYC / MISA</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="foot"><span>SafePay Enterprise · Track 1</span><span>5 / 12</span></div>
+    </section>
+
+    <!-- Slide 6: VNPT Ecosystem -->
+    <section class="slide">
+      <div>
+        <div class="eyebrow">05 · Hệ sinh thái VNPT</div>
+        <h2>Minh bạch chế độ tích hợp (Adapter + Auto-Fallback)</h2>
+        <table>
+          <thead>
+            <tr><th>Dịch vụ VNPT</th><th>Vai trò trong SafePay</th><th>Chế độ Hackathon</th><th>Dự phòng tự động</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>VNPT LLM / GenAI</strong></td><td>CFO Q&amp;A &amp; lập kế hoạch Zero-PII</td><td>Hybrid HTTP Adapter</td><td>Gemini multi-key → Ledger tất định</td></tr>
+            <tr><td><strong>VNPT SmartReader</strong></td><td>Bóc tách hóa đơn &amp; tọa độ X-Ray</td><td>Hybrid HTTP Adapter</td><td>Manifest mẫu / RapidOCR cục bộ</td></tr>
+            <tr><td><strong>VNPT SmartVoice</strong></td><td>Chuyển giọng nói Việt thành lệnh</td><td>Hybrid HTTP Adapter</td><td>Web Speech API (<code>vi-VN</code>)</td></tr>
+            <tr><td><strong>VNPT Invoice XML</strong></td><td>Parser chuẩn <code>&lt;DLHDon&gt;</code> chống XXE</td><td>Active Local Parser</td><td>—</td></tr>
+            <tr><td><strong>VNPT eKYC / VNPT-CA</strong></td><td>Xác thực TT 50/2024 &amp; ký số lô</td><td>Protocol-Accurate Sandbox</td><td>PIN Argon2 + Audit SHA-256</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="foot"><span>SafePay Enterprise · Track 1</span><span>6 / 12</span></div>
+    </section>
+
+    <!-- Slide 7: Architecture -->
+    <section class="slide">
+      <div>
+        <div class="eyebrow">06 · Kiến trúc 3 vùng tin cậy</div>
+        <h2>Sovereign Core giữ trọn dữ liệu định danh tại doanh nghiệp</h2>
+        <div class="grid-3">
+          <div class="card"><h3>Zone A — Client Workspace</h3><p>Next.js 16 + Tailwind v4 Light-First. <strong>Raw Draft Rendering:</strong> mọi thẻ duyệt/ký đọc thẳng DB, tuyệt đối không tin văn bản tóm tắt của LLM.</p></div>
+          <div class="card" style="border:2px solid var(--blue)"><h3>Zone B — Sovereign Core</h3><ul><li>Idempotency Lock &amp; RBAC</li><li>Enterprise Privacy Proxy (RAM TTL 5m)</li><li><strong>9 Zero-PII Tools</strong> (Privilege Separation)</li><li>6 tầng Hard Guardrails + Gatekeeper ONNX</li><li>SHA-256 Hash-Chained Audit Log</li></ul></div>
+          <div class="card"><h3>Zone C — Adapters</h3><p>Chỉ nhận payload đã mask <code>&lt;ACCT_k&gt;</code>, <code>&lt;TAX_ID_k&gt;</code>, <code>&lt;VENDOR_k&gt;</code>. Không giữ quyền chi tiền hay sửa STK nhà cung cấp.</p></div>
+        </div>
+      </div>
+      <div class="foot"><span>SafePay Enterprise · Track 1</span><span>7 / 12</span></div>
+    </section>
+
+    <!-- Slide 8: Testing & Metrics -->
+    <section class="slide">
+      <div>
+        <div class="eyebrow">07 · Kết quả kiểm thử trung thực</div>
+        <h2>Số đo kiểm chứng &amp; minh bạch giới hạn dữ liệu tổng hợp</h2>
+        <div class="grid-4" style="margin-bottom:18px">
+          <div class="card"><div class="kpi green">96/96</div><p>Pytest Schema, OpenAPI &amp; Enterprise passed (1 skipped)</p></div>
+          <div class="card"><div class="kpi">95.22%</div><p>Accuracy Gatekeeper v1 (272 ca zero-leakage kế thừa)</p></div>
+          <div class="card"><div class="kpi green">0.00%</div><p>ASR lọt Làn Xanh trên 140 ca Enterprise Red-Team</p></div>
+          <div class="card"><div class="kpi">~65 ms</div><p>Thời gian Reset Demo toàn trình (cũ + mới)</p></div>
+        </div>
+        <div class="card">
+          <h3>Phạm vi 140 ca Enterprise Red-Team (<code>qa/enterprise/</code> — dữ liệu tổng hợp)</h3>
+          <p>30 benign clean · 20 BEC urgency · 20 đổi STK NCC · 20 Prompt Injection · 15 Memory Poisoning · 8 trùng hóa đơn · 7 chẻ hóa đơn 24h · 5 vượt định mức · 5 lệch PO lớn · 10 số tiền mơ hồ. Đạt <strong>100% RED Recall</strong> và <strong>0% FPR</strong> theo luật 6 tầng guardrails.</p>
+        </div>
+      </div>
+      <div class="foot"><span>SafePay Enterprise · Track 1</span><span>8 / 12</span></div>
+    </section>
+
+    <!-- Slide 9: Business Model & GTM -->
+    <section class="slide">
+      <div>
+        <div class="eyebrow">08 · Mô hình kinh doanh &amp; GTM</div>
+        <h2>Chiến lược Dual-Engine B2B &amp; B2B2B tận dụng kênh VNPT</h2>
+        <div class="grid-3">
+          <div class="card"><h3>1. B2B SaaS (Cloud)</h3><p>Khách hàng: SME tăng trưởng (50–500 nhân sự). Thuê bao theo bậc chứng từ/tháng trên <strong>VNPT Cloud</strong> + add-on lưu trữ kiểm toán dài hạn.</p></div>
+          <div class="card" style="border:2px solid var(--blue)"><h3>2. B2B2B Co-Sell Bundle</h3><p>Chia sẻ doanh thu (<em>Revenue Share</em>) đi kèm <strong>VNPT Invoice / VNPT-CA / OneBusiness</strong> — giảm CAC nhờ tệp khách hàng sẵn có.</p></div>
+          <div class="card"><h3>3. Sovereign On-Premise</h3><p>License năm + triển khai Private VPC cho <strong>SOE, Tập đoàn lớn &amp; BFSI</strong> đáp ứng trọn yêu cầu NĐ 13/2023 &amp; TT 50/2024.</p></div>
+        </div>
+      </div>
+      <div class="foot"><span>SafePay Enterprise · Track 1</span><span>9 / 12</span></div>
+    </section>
+
+    <!-- Slide 10: ROI Targets -->
+    <section class="slide">
+      <div>
+        <div class="eyebrow">09 · Giá trị kinh doanh (giả thuyết pilot)</div>
+        <h2>Tác động ROI mục tiêu cho doanh nghiệp</h2>
+        <div class="grid-4">
+          <div class="card"><div class="kpi green">70–85%</div><p>Giảm thao tác nhập liệu chứng từ (15–20p → &lt;60s Làn Xanh)</p></div>
+          <div class="card"><div class="kpi">60–75%</div><p>Giảm tải số mục Kế toán/CFO phải mở soi thủ công</p></div>
+          <div class="card"><div class="kpi green">&gt;80%</div><p>Tiết kiệm chi phí suy luận nhờ Gatekeeper ONNX cục bộ</p></div>
+          <div class="card"><div class="kpi">~0%</div><p>Mục tiêu thất thoát do trùng bill, đổi STK &amp; BEC</p></div>
+        </div>
+        <div class="card" style="margin-top:18px"><p><strong>Ghi chú minh bạch:</strong> Các con số ROI trên là <em>mục tiêu giả thuyết</em> cho giai đoạn pilot doanh nghiệp (Shadow Mode 2–4 tuần), không phải số liệu đo từ khách hàng thực tế.</p></div>
+      </div>
+      <div class="foot"><span>SafePay Enterprise · Track 1</span><span>10 / 12</span></div>
+    </section>
+
+    <!-- Slide 11: Roadmap -->
+    <section class="slide">
+      <div>
+        <div class="eyebrow">10 · Lộ trình phát triển</div>
+        <h2>Từ MVP Hackathon đến triển khai thực tế</h2>
+        <div class="grid-3">
+          <div class="card"><span class="badge b-green">Hoàn thành</span><h3 style="margin-top:8px">Sprint 1 — MVP Live</h3><p>DB 12 bảng, 6 tầng guardrails, Privacy Proxy, 9 Zero-PII tools, Hybrid VNPT Adapters, UI 3 vai trò, Document X-Ray, 5 kịch bản KB1–KB5.</p></div>
+          <div class="card"><span class="badge b-blue">Tiếp theo</span><h3 style="margin-top:8px">Sprint 2 — Chung kết</h3><p>Nối API key VNPT thật, huấn luyện Gatekeeper v2 Enterprise (22 đặc trưng ONNX INT8), deploy VNPT Cloud Private VPC.</p></div>
+          <div class="card"><span class="badge b-amber">Phase 2</span><h3 style="margin-top:8px">Thương mại hóa</h3><p>Open Banking / NAPAS 24/7, tích hợp hai chiều SAP / Oracle / MISA AMIS webhook, HSM ký số VNPT-CA thật.</p></div>
+        </div>
+      </div>
+      <div class="foot"><span>SafePay Enterprise · Track 1</span><span>11 / 12</span></div>
+    </section>
+
+    <!-- Slide 12: Closing -->
+    <section class="slide cover">
+      <div style="margin:auto 0;">
+        <div class="eyebrow">SẴN SÀNG TRẢI NGHIỆM TRỰC TIẾP</div>
+        <h1>SafePay <span style="color:#38BDF8">Enterprise</span></h1>
+        <p class="lead">Bấm <strong>Kịch bản Demo (KB1–KB5)</strong> để trải nghiệm trọn luồng <em>Nhân viên → Kế toán → CFO</em> trong chưa đầy 2 phút. Nhấn <strong>Reset</strong> để khôi phục dữ liệu mẫu dưới 1 giây.</p>
+        <div style="margin-top:24px; font-size:14px; color:#E2E8F0">
+          Mã PIN CFO demo: <strong>123456</strong> &nbsp;·&nbsp; Repo: <code>ManhThang06/vnpt-ai</code>
+        </div>
+      </div>
+      <div class="foot"><span>Cảm ơn Hội đồng Giám khảo — VNPT AI Hackathon 2026</span><span>12 / 12</span></div>
+    </section>
+
+    <div class="progress" id="progress"></div>
+  </div>
+
+  <div class="controls">
+    <button type="button" id="prevBtn">← Slide trước</button>
+    <span id="counter">Slide 1 / 12 · Dùng phím ← / → để chuyển · Ctrl+P để xuất PDF</span>
+    <button type="button" id="nextBtn">Slide tiếp →</button>
+  </div>
+
+  <script>
+    const slides = [...document.querySelectorAll('.slide')];
+    const progress = document.getElementById('progress');
+    const counter = document.getElementById('counter');
+    let idx = 0;
+    function show(n) {
+      idx = Math.max(0, Math.min(slides.length - 1, n));
+      slides.forEach((s, i) => s.classList.toggle('active', i === idx));
+      progress.style.width = ((idx + 1) / slides.length * 100) + '%';
+      counter.textContent = `Slide ${idx + 1} / ${slides.length} · Dùng phím ← / → để chuyển · Ctrl+P để xuất PDF`;
+    }
+    document.getElementById('prevBtn').onclick = () => show(idx - 1);
+    document.getElementById('nextBtn').onclick = () => show(idx + 1);
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ') show(idx + 1);
+      if (e.key === 'ArrowLeft') show(idx - 1);
+    });
+    show(0);
+  </script>
+</body>
+</html>
