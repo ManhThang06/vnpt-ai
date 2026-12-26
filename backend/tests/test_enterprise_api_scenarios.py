@@ -60,12 +60,13 @@ def test_all_5_scenarios_xray_inline_edit_and_misa(ent_client: TestClient):
     assert edited["request"]["amount_requested"] == 36_500_000
     assert any(h["action"] == "INLINE_EDIT" for h in edited["history"])
 
-    # KB3 + Zero-PII trace
+    # KB3 + Zero-PII trace (including file_name & vendor token redaction)
     r3 = ent_client.post("/api/demo/scenario/kb3").json()
     assert ent_client.get(f"/api/requests/{r3['focus_req_id']}/xray").json()["request"]["lane"] == "RED"
     tr = ent_client.get(f"/api/privacy/trace/{r3['privacy_trace_id']}").json()
     assert tr["leaked_fields_count"] == 0 and tr["fail_closed_passed"] is True
     assert "88887777666699" not in str(tr["masked_outbound"])
+    assert "saomai" not in str(tr["masked_outbound"]).lower()
 
     # KB4 + KB5
     assert ent_client.post("/api/demo/scenario/kb4").json()["focus_batch_id"] is not None

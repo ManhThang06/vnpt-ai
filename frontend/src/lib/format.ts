@@ -78,5 +78,36 @@ export function adapterStatusMeta(status: string): { label: string; tone: "green
   if (status === "configured_pending_tv1_impl") {
     return { label: "Đã cấu hình · Chờ TV1", tone: "amber" };
   }
-  return { label: "Chờ TV1 tích hợp AI", tone: "amber" };
+  return { label: "Chờ tích hợp AI trực tiếp", tone: "amber" };
+}
+
+export function formatDateTimeVN(iso: string): string {
+  if (!iso) return "";
+  const normalized = /Z|[+-]\d{2}:\d{2}$/.test(iso) ? iso : `${iso.replace(" ", "T")}Z`;
+  const d = new Date(normalized);
+  if (Number.isNaN(d.getTime())) return iso.slice(0, 19).replace("T", " ");
+  return d.toLocaleString("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  });
+}
+
+export function formatTimeVN(iso: string): string {
+  if (!iso) return "";
+  const normalized = /Z|[+-]\d{2}:\d{2}$/.test(iso) ? iso : `${iso.replace(" ", "T")}Z`;
+  const d = new Date(normalized);
+  if (Number.isNaN(d.getTime())) return iso.slice(11, 19);
+  return d.toLocaleTimeString("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  });
 }

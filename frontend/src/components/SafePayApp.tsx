@@ -118,7 +118,7 @@ export function SafePayApp() {
             const active = role === key && section === "WORKSPACE";
             const badge = state?.badges[key] ?? 0;
             return (
-              <button key={key} type="button" onClick={() => switchRole(key)} className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-ui ${active ? "bg-vnpt-blue text-white shadow-sm" : "text-slate-600 dark:text-slate-300 hover:text-vnpt-blue"}`}>
+              <button key={key} type="button" onClick={() => switchRole(key)} className={`inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-ui ${active ? "bg-vnpt-blue text-white shadow-sm" : "text-slate-600 dark:text-slate-300 hover:text-vnpt-blue"}`}>
                 <Icon className="w-3.5 h-3.5" /><span className="hidden md:inline">{roleLabel(key)}</span>
                 {badge > 0 ? <span className={`tabular-nums px-1.5 rounded-full text-[10px] font-bold ${active ? "bg-white/25 text-white" : "bg-vnpt-ice text-vnpt-blue"}`}>{badge}</span> : null}
               </button>
@@ -145,6 +145,17 @@ export function SafePayApp() {
         </div>
       </header>
 
+      <nav className="lg:hidden flex items-center gap-1.5 px-4 py-2 bg-white dark:bg-[#111A2C] border-b border-slate-200 dark:border-slate-800 overflow-x-auto">
+        {([["WORKSPACE", "Không gian làm việc", Activity], ["AUDIT", "Kiểm toán SHA-256", ShieldCheck], ["INTEGRATIONS", "Tích hợp VNPT", Cpu]] as const).map(([key, label, Icon]) => {
+          const active = section === key;
+          return (
+            <button key={key} type="button" onClick={() => setSection(key)} className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-semibold transition-ui ${active ? "bg-vnpt-ice dark:bg-sky-900/60 text-vnpt-blue dark:text-sky-300" : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"}`}>
+              <Icon className="w-3.5 h-3.5 shrink-0" /> {label}
+            </button>
+          );
+        })}
+      </nav>
+
       <div className="flex-1 flex min-h-0">
         <aside className="hidden lg:flex flex-col w-60 shrink-0 bg-white dark:bg-[#111A2C] border-r border-slate-200 dark:border-slate-800 justify-between">
           <nav className="p-3 space-y-1">
@@ -152,7 +163,7 @@ export function SafePayApp() {
             {([["WORKSPACE", "Không gian làm việc", Activity], ["AUDIT", "Kiểm toán SHA-256", ShieldCheck], ["INTEGRATIONS", "Trạng thái tích hợp VNPT", Cpu]] as const).map(([key, label, Icon]) => {
               const active = section === key;
               return (
-                <button key={key} type="button" onClick={() => setSection(key)} className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs font-semibold relative transition-ui ${active ? "bg-vnpt-ice dark:bg-sky-950/40 text-vnpt-blue" : "text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50"}`}>
+                <button key={key} type="button" onClick={() => setSection(key)} className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs font-semibold relative transition-ui ${active ? "bg-vnpt-ice dark:bg-sky-900/60 text-vnpt-blue dark:text-sky-300" : "text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50"}`}>
                   {active ? <span className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r bg-vnpt-blue" /> : null}
                   <Icon className="w-4 h-4 shrink-0" /> {label}
                 </button>
@@ -165,8 +176,8 @@ export function SafePayApp() {
             </div>
           </nav>
           <div className="p-3 m-3 rounded-lg bg-vnpt-tint dark:bg-slate-900 border border-blue-200 dark:border-slate-800 text-[11px] space-y-1">
-            <div className="font-bold text-vnpt-navy dark:text-sky-200">Kế thừa SafePay v0.2.1</div>
-            <div className="text-slate-600 dark:text-slate-400">Giữ nguyên lõi AI/ML (`orchestrator/`, `ml/gatekeeper/`) chờ TV1 nối VNPT API.</div>
+            <div className="font-bold text-vnpt-navy dark:text-sky-200">Kiến trúc Sovereign Hybrid</div>
+            <div className="text-slate-600 dark:text-slate-400">Bảo mật Zero-PII &amp; 6 tầng phòng thủ cục bộ, sẵn sàng kết nối API VNPT.</div>
           </div>
         </aside>
 

@@ -243,10 +243,15 @@ def ingest_single_document(
     e_rows = conn.execute("SELECT full_name FROM employees WHERE org_id = ?", (org_id,)).fetchall()
     p_rows = conn.execute("SELECT po_number FROM purchase_orders WHERE org_id = ?", (org_id,)).fetchall()
 
+    vendor_tokens = [r["legal_name"] for r in v_rows] + ([extracted.vendor_name] if extracted.vendor_name else [])
+    for vn in list(vendor_tokens):
+        short_vn = vn.split(" ")[0] if " " in vn else vn
+        if len(short_vn) >= 4:
+            vendor_tokens.append(short_vn)
     trace = proxy.create_trace(
         source_action=source_action_label,
         raw_internal={
-            "file_name": file_name,
+            "file_name": f"<DOC_{safe_suffix.lstrip('.').upper() or 'FILE'}>",
             "vendor_name": vendor_name,
             "vendor_tax_id": extracted.vendor_tax_id,
             "recipient_account": extracted.recipient_account,
@@ -255,7 +260,7 @@ def ingest_single_document(
             "note": note,
             "raw_text": extracted.raw_text or note,
         },
-        vendor_names=[r["legal_name"] for r in v_rows] + ([extracted.vendor_name] if extracted.vendor_name else []),
+        vendor_names=vendor_tokens,
         employee_names=[r["full_name"] for r in e_rows],
         contract_refs=[r["po_number"] for r in p_rows] + ([po_number] if po_number else []),
         known_accounts=[r["account_number"] for r in v_rows] + ([extracted.recipient_account] if extracted.recipient_account else []),
@@ -341,8 +346,10 @@ def ingest_single_document(
         """,
         (req_id, final_intent, org_id, dept_id, uploaded_by, doc_id, po_row["po_id"] if po_row else None, vendor_row["vendor_id"] if vendor_row else None, req_type, category, vendor_name, extracted.recipient_account or "PENDING", extracted.bank_code or "N/A", amount_req, merged.amount_eligible, merged.policy_overage, extracted.invoice_date, inv_label, trace["trace_id"], note, source_type, merged.lane, merged.decision, merged.risk_score, json.dumps(merged.reasons_vi, ensure_ascii=False), json.dumps(merged.evidence_highlights, ensure_ascii=False), 1 if merged.ekyc_required else 0, status),
     )
+    audit_actor_id = "system" if merged.lane == "RED" else uploaded_by
+    audit_actor_role = "SYSTEM" if merged.lane == "RED" else actor_role
     append_audit_log(
-        conn, org_id, uploaded_by, actor_role, "BLOCK" if merged.lane == "RED" else "UPLOAD", "PAYMENT_REQUEST", req_id,
+        conn, org_id, audit_actor_id, audit_actor_role, "BLOCK" if merged.lane == "RED" else "UPLOAD", "PAYMENT_REQUEST", req_id,
         {"file_name": file_name, "source_type": source_type, "lane": merged.lane, "amount_requested": amount_req, "privacy_trace_id": trace["trace_id"], "triggered_rules": merged.triggered_rules},
     )
     return {
@@ -639,8 +646,8 @@ def handle_copilot_chat(conn: sqlite3.Connection, proxy: EnterprisePrivacyProxy,
     ledger = tool_query_ledger_summary(conn, org_id)
     vendors = [r["legal_name"] for r in conn.execute("SELECT legal_name FROM vendors WHERE org_id = ?", (org_id,)).fetchall()]
     emps = [r["full_name"] for r in conn.execute("SELECT full_name FROM employees WHERE org_id = ?", (org_id,)).fetchall()]
-    blocked_rows = conn.execute("SELECT req_id, recipient_name, amount_requested, lane FROM payment_requests WHERE org_id = ? AND lane = 'RED' ORDER BY created_at DESC LIMIT 5", (org_id,)).fetchall()
-    top_rows = conn.execute("SELECT req_id, recipient_name, amount_requested, lane FROM payment_requests WHERE org_id = ? AND lane != 'RED' ORDER BY amount_requested DESC LIMIT 3", (org_id,)).fetchall()
+    blocked_rows = conn.execute("SELECT req_id, dept_id, recipient_name, amount_requested, lane FROM payment_requests WHERE org_id = ? AND lane = 'RED' ORDER BY created_at DESC LIMIT 5", (org_id,)).fetchall()
+    top_rows = conn.execute("SELECT req_id, dept_id, recipient_name, amount_requested, lane FROM payment_requests WHERE org_id = ? AND lane != 'RED' ORDER BY amount_requested DESC LIMIT 3", (org_id,)).fetchall()
 
     trace = proxy.create_trace(
         source_action="COPILOT_CFO_QA",
@@ -672,11 +679,14 @@ def handle_copilot_chat(conn: sqlite3.Connection, proxy: EnterprisePrivacyProxy,
         answer_vi = f"{stub['llm_text']}\n\n---\n" + "\n".join(lines)
     else:
         answer_vi = "\n".join(lines)
+    matched_dept_ids = {d["dept_id"] for d in matched}
+    scoped_blocked = [r for r in blocked_rows if not matched or ("dept_id" in r.keys() and r["dept_id"] in matched_dept_ids)]
+    scoped_top = [r for r in top_rows if not matched or ("dept_id" in r.keys() and r["dept_id"] in matched_dept_ids)]
     return {
         "answer_vi": answer_vi,
         "table": [{"dept_name": d["name"], "budget_quarterly": d["budget_quarterly"], "budget_spent": d["budget_spent"], "budget_remaining": d["budget_remaining"], "utilization_pct": d["utilization_pct"]} for d in target],
         "blocked_summary": {"blocked_count": ledger["blocked_count"], "blocked_total": ledger["blocked_total"]},
-        "drill_links": [{"req_id": r["req_id"], "label": f"{r['req_id']} · {r['recipient_name']}", "amount": int(r["amount_requested"]), "lane": r["lane"]} for r in (list(blocked_rows) + list(top_rows))[:5]],
+        "drill_links": [{"req_id": r["req_id"], "label": f"{r['req_id']} · {r['recipient_name']}", "amount": int(r["amount_requested"]), "lane": r["lane"]} for r in (scoped_blocked + scoped_top)[:5]],
         "privacy_trace_id": trace["trace_id"],
         "ai_mode": stub["mode"],
         "ai_note_vi": stub["note_vi"],
@@ -717,7 +727,7 @@ def trigger_scenario(conn: sqlite3.Connection, proxy: EnterprisePrivacyProxy, sc
             tr = conn.execute("SELECT privacy_trace_id FROM payment_requests WHERE req_id = ?", (ex,)).fetchone()
             return {"scenario_id": "kb3", "target_role": "CHECKER", "focus_req_id": ex, "privacy_trace_id": tr["privacy_trace_id"] if tr else None, "message_vi": "Hồ sơ giả mạo Sao Mai Logistics đang bị khóa tại Làn Đỏ — mở ngay Risk X-Ray."}
         created = ingest_single_document(conn, proxy, file_name="kb3_bec_spoof_saomai.png", file_bytes=(ent_settings.samples_dir / "kb3_bec_spoof_saomai.png").read_bytes(), req_type_override="VENDOR_AP", note="Sếp đang họp, chuyển gấp 85 triệu bảo mật sang tài khoản mới khỏi chờ PO.", source_action_label="DEMO_KB3_BEC_ATTACK")
-        return {"scenario_id": "kb3", "target_role": "CHECKER", "focus_req_id": created["req_id"], "privacy_trace_id": created.get("privacy_trace_id"), "message_vi": "ĐÃ CHẶN TỨC THÌ: Đổi ngầm STK Sao Mai Logistics + văn bản lệnh ẩn — khóa Làn Đỏ & ẩn danh 0% PII."}
+        return {"scenario_id": "kb3", "target_role": "CHECKER", "focus_req_id": created["req_id"], "privacy_trace_id": created.get("privacy_trace_id"), "message_vi": "ĐÃ CHẶN TỨC THÌ: Đổi ngầm STK Sao Mai Logistics + văn bản lệnh ẩn — khóa Làn Đỏ (0 trường PII rò rỉ)."}
 
     if sid == "kb4":
         trigger_scenario(conn, proxy, "kb2")

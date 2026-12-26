@@ -4,6 +4,7 @@ import * as React from "react";
 import { CheckCircle2, ChevronDown, ChevronRight, ShieldAlert, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { formatDateTimeVN } from "@/lib/format";
 import { enterpriseApi } from "@/services/demoService";
 import type { AuditLogRow, AuditVerification } from "@/types/enterprise";
 
@@ -13,13 +14,13 @@ export function AuditCenterView() {
   const [checking, setChecking] = React.useState(false);
   const [expanded, setExpanded] = React.useState<number | null>(null);
 
-  const load = async () => {
+  const load = async (notify = true) => {
     setChecking(true);
     try {
       const res = await enterpriseApi.getAuditLogs(true);
       setLogs(res.logs);
       setVerification(res.verification);
-      if (res.verification) {
+      if (notify && res.verification) {
         if (res.verification.chain_valid) toast.success(res.verification.message_vi);
         else toast.error(res.verification.message_vi);
       }
@@ -28,7 +29,7 @@ export function AuditCenterView() {
     } finally { setChecking(false); }
   };
 
-  React.useEffect(() => { load(); }, []);
+  React.useEffect(() => { load(false); }, []);
 
   return (
     <div className="space-y-5">
@@ -39,7 +40,7 @@ export function AuditCenterView() {
             Mọi thao tác tải hóa đơn, sửa inline, khóa rủi ro, ký lô và xuất CSV được nối băm <code className="font-mono text-xs bg-slate-100 dark:bg-slate-800 px-1.5 rounded">prev_hash → entry_hash</code>.
           </p>
         </div>
-        <Button disabled={checking} onClick={load}><ShieldCheck className="w-4 h-4" /> {checking ? "Đang xác minh..." : "Kiểm tra chuỗi SHA-256"}</Button>
+        <Button disabled={checking} onClick={() => load(true)}><ShieldCheck className="w-4 h-4" /> {checking ? "Đang xác minh..." : "Kiểm tra chuỗi SHA-256"}</Button>
       </div>
 
       {verification ? (
@@ -62,7 +63,7 @@ export function AuditCenterView() {
                 <tr onClick={() => setExpanded(expanded === r.log_id ? null : r.log_id)} className="cursor-pointer hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
                   <td className="pl-4 text-slate-400">{expanded === r.log_id ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}</td>
                   <td className="px-3 py-2.5 font-mono text-slate-500">#{r.log_id}</td>
-                  <td className="px-3 py-2.5 font-mono whitespace-nowrap">{r.created_at.slice(0, 19).replace("T", " ")}</td>
+                  <td className="px-3 py-2.5 font-mono whitespace-nowrap">{formatDateTimeVN(r.created_at)}</td>
                   <td className="px-3 py-2.5 whitespace-nowrap"><strong>{r.actor_id}</strong> ({r.actor_role})</td>
                   <td className="px-3 py-2.5"><span className="px-2 py-0.5 rounded bg-vnpt-ice text-vnpt-navy font-mono font-semibold text-[10px]">{r.action}</span></td>
                   <td className="px-3 py-2.5 font-mono whitespace-nowrap">{r.entity_type} · {r.entity_id}</td>

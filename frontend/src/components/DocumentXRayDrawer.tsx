@@ -5,7 +5,7 @@ import { AlertTriangle, CheckCircle2, Edit3, FileCode2, Lock, Save, ShieldAlert,
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { formatVND, laneHeadline, laneLabel, sourceLabel } from "@/lib/format";
+import { formatTimeVN, formatVND, laneHeadline, laneLabel, sourceLabel } from "@/lib/format";
 import { enterpriseApi } from "@/services/demoService";
 import type { EvidenceHighlight, XRayPayload } from "@/types/enterprise";
 
@@ -136,11 +136,11 @@ export function DocumentXRayDrawer({ reqId, onClose, onChanged, onOpenPrivacyTra
                           </div>
                           <div className="text-right text-xs font-mono"><div>{data.document?.invoice_symbol}</div><div className="font-bold">#{data.document?.invoice_no}</div></div>
                         </div>
-                        <div className="space-y-2 text-xs border-y border-slate-200 py-4">
-                          <div className="flex justify-between"><span className="text-slate-500">Đơn vị bán:</span><span className="font-bold">{data.document?.extracted.vendor_name}</span></div>
-                          <div className="flex justify-between"><span className="text-slate-500">MST:</span><span className="font-mono font-semibold">{data.document?.extracted.vendor_tax_id}</span></div>
-                          <div className="flex justify-between"><span className="text-slate-500">Số PO:</span><span className="font-mono font-semibold text-vnpt-blue">{data.document?.extracted.po_number || "—"}</span></div>
-                          <div className="flex justify-between"><span className="text-slate-500">STK nhận:</span><span className="font-mono font-semibold">{data.document?.extracted.recipient_account} ({data.document?.extracted.bank_code})</span></div>
+                        <div className="space-y-1.5 text-xs border-y border-slate-200 py-3">
+                          <div onClick={() => setActiveField(activeField === "vendor_name" ? null : "vendor_name")} className={`flex justify-between px-2 py-1 rounded cursor-pointer transition-ui ${activeField === "vendor_name" ? "bg-emerald-100 ring-2 ring-emerald-500" : "hover:bg-slate-50"}`}><span className="text-slate-500">Đơn vị bán:</span><span className="font-bold">{data.document?.extracted.vendor_name}</span></div>
+                          <div onClick={() => setActiveField(activeField === "vendor_tax_id" ? null : "vendor_tax_id")} className={`flex justify-between px-2 py-1 rounded cursor-pointer transition-ui ${activeField === "vendor_tax_id" ? "bg-emerald-100 ring-2 ring-emerald-500" : "hover:bg-slate-50"}`}><span className="text-slate-500">MST:</span><span className="font-mono font-semibold">{data.document?.extracted.vendor_tax_id}</span></div>
+                          <div onClick={() => setActiveField(activeField === "po_number" ? null : "po_number")} className={`flex justify-between px-2 py-1 rounded cursor-pointer transition-ui ${activeField === "po_number" ? "bg-emerald-100 ring-2 ring-emerald-500" : "hover:bg-slate-50"}`}><span className="text-slate-500">Số PO:</span><span className="font-mono font-semibold text-vnpt-blue">{data.document?.extracted.po_number || "—"}</span></div>
+                          <div onClick={() => setActiveField(activeField === "recipient_account" ? null : "recipient_account")} className={`flex justify-between px-2 py-1 rounded cursor-pointer transition-ui ${activeField === "recipient_account" ? "bg-emerald-100 ring-2 ring-emerald-500" : "hover:bg-slate-50"}`}><span className="text-slate-500">STK nhận:</span><span className="font-mono font-semibold">{data.document?.extracted.recipient_account} ({data.document?.extracted.bank_code})</span></div>
                         </div>
                         <div className="mt-4 space-y-2">
                           {(data.document?.extracted.line_items || []).map((li, i) => (
@@ -150,15 +150,15 @@ export function DocumentXRayDrawer({ reqId, onClose, onChanged, onOpenPrivacyTra
                           ))}
                         </div>
                       </div>
-                      <div className="border-t-2 border-emerald-500 pt-3 flex justify-between items-baseline">
+                      <div onClick={() => setActiveField(activeField === "total_amount" ? null : "total_amount")} className={`border-t-2 border-emerald-500 pt-3 px-2 pb-1 rounded-b flex justify-between items-baseline cursor-pointer transition-ui ${activeField === "total_amount" ? "bg-emerald-100 ring-2 ring-emerald-500" : "hover:bg-emerald-50/50"}`}>
                         <span className="text-xs font-semibold text-slate-600">Tổng thanh toán:</span>
                         <span className="text-lg font-bold text-emerald-700 tabular-nums">{formatVND(Number(data.document?.extracted.total_amount || data.request.amount_requested))}</span>
                       </div>
                     </div>
                   ) : (
-                    <div className="p-10 text-center text-xs text-slate-500">Chờ TV1 tích hợp VNPT SmartReader để xem trích xuất ảnh/PDF ngoài bộ mẫu.</div>
+                    <div className="p-10 text-center text-xs text-slate-500">Chưa bật OCR trực tiếp cho ảnh/PDF ngoài bộ mẫu — vui lòng nhập/sửa thông tin chứng từ bên phải.</div>
                   )}
-                  {highlights.map((h) => (
+                  {isImage ? highlights.map((h) => (
                     <button
                       key={h.field}
                       type="button"
@@ -169,7 +169,7 @@ export function DocumentXRayDrawer({ reqId, onClose, onChanged, onOpenPrivacyTra
                     >
                       {activeField === h.field ? <span className="absolute -top-6 left-0 whitespace-nowrap text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-900 text-white shadow">{h.label_vi}</span> : null}
                     </button>
-                  ))}
+                  )) : null}
                 </div>
               </div>
             </div>
@@ -232,7 +232,7 @@ export function DocumentXRayDrawer({ reqId, onClose, onChanged, onOpenPrivacyTra
                 {data.history.slice(0, 4).map((h) => (
                   <div key={h.log_id} className="text-[11px] text-slate-500 flex justify-between border-t border-slate-100 dark:border-slate-800 pt-1.5">
                     <span><strong>{h.action}</strong> bởi {h.actor_id}{h.diff?.reason ? ` — "${String(h.diff.reason)}"` : ""}</span>
-                    <span className="font-mono">{h.created_at.slice(11, 19)}</span>
+                    <span className="font-mono whitespace-nowrap">{formatTimeVN(h.created_at)}</span>
                   </div>
                 ))}
               </div>
