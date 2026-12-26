@@ -118,7 +118,7 @@ export function SafePayApp() {
             const active = role === key && section === "WORKSPACE";
             const badge = state?.badges[key] ?? 0;
             return (
-              <button key={key} type="button" onClick={() => switchRole(key)} className={`inline-flex items-center gap-1 whitespace-nowrap px-2 lg:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-ui ${active ? "bg-vnpt-blue text-white shadow-sm" : "text-slate-600 dark:text-slate-300 hover:text-vnpt-blue"}`}>
+              <button key={key} type="button" title={roleLabel(key)} aria-label={roleLabel(key)} onClick={() => switchRole(key)} className={`inline-flex items-center gap-1 whitespace-nowrap px-2 lg:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-ui ${active ? "bg-vnpt-blue text-white shadow-sm" : "text-slate-600 dark:text-slate-300 hover:text-vnpt-blue"}`}>
                 <Icon className="w-3.5 h-3.5 shrink-0" /><span className="hidden lg:inline">{roleLabel(key)}</span>
                 {badge > 0 ? <span className={`tabular-nums px-1.5 rounded-full text-[10px] font-bold ${active ? "bg-white/25 text-white" : "bg-vnpt-ice text-vnpt-blue"}`}>{badge}</span> : null}
               </button>

@@ -132,7 +132,7 @@ export function RequesterView({ state, onRefresh, onOpenXRay, onRunScenario }: P
           <input ref={fileRef} type="file" multiple accept=".xml,.png,.jpg,.jpeg,.webp,.pdf" className="hidden" onChange={(e) => addFiles(e.target.files)} />
           <div className="w-11 h-11 mx-auto rounded-xl bg-vnpt-ice text-vnpt-blue flex items-center justify-center mb-2.5"><UploadCloud className="w-5 h-5" /></div>
           <div className="text-sm font-semibold">Kéo-thả hóa đơn vào đây hoặc nhấn để chọn tệp</div>
-          <div className="text-xs text-slate-500 mt-1">XML VNPT Invoice bóc tách trực tiếp; PNG/JPG/PDF live chờ TV1 nối SmartReader/RapidOCR.</div>
+          <div className="text-xs text-slate-500 mt-1">XML VNPT Invoice bóc tách trực tiếp; ảnh/PDF hỗ trợ OCR qua VNPT SmartReader (dự phòng RapidOCR).</div>
         </div>
 
         {files.length > 0 ? (
