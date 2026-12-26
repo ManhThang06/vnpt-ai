@@ -72,6 +72,9 @@ export function adapterStatusMeta(status: string): { label: string; tone: "green
   if (status === "active_sandbox_protocol" || status === "sandbox_protocol") {
     return { label: "Sandbox chuẩn giao thức", tone: "blue" };
   }
+  if (status === "fallback_gemini") {
+    return { label: "Dự phòng Gemini (Zero-PII)", tone: "blue" };
+  }
   if (status.startsWith("fallback_")) {
     return { label: "Dự phòng cục bộ (Auto-Fallback)", tone: "blue" };
   }

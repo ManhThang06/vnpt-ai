@@ -243,15 +243,16 @@ def ingest_single_document(
     e_rows = conn.execute("SELECT full_name FROM employees WHERE org_id = ?", (org_id,)).fetchall()
     p_rows = conn.execute("SELECT po_number FROM purchase_orders WHERE org_id = ?", (org_id,)).fetchall()
 
+    _STOP_VENDOR_WORDS = {"công", "cong", "cty", "tnhh", "cổ", "co", "cp", "doanh", "nhà", "nha", "khách", "khach", "cửa", "cua", "tổng", "tong", "tập", "tap"}
     vendor_tokens = [r["legal_name"] for r in v_rows] + ([extracted.vendor_name] if extracted.vendor_name else [])
     for vn in list(vendor_tokens):
         short_vn = vn.split(" ")[0] if " " in vn else vn
-        if len(short_vn) >= 4:
+        if len(short_vn) >= 4 and short_vn.lower() not in _STOP_VENDOR_WORDS:
             vendor_tokens.append(short_vn)
     trace = proxy.create_trace(
         source_action=source_action_label,
         raw_internal={
-            "file_name": f"<DOC_{safe_suffix.lstrip('.').upper() or 'FILE'}>",
+            "file_name": file_name,
             "vendor_name": vendor_name,
             "vendor_tax_id": extracted.vendor_tax_id,
             "recipient_account": extracted.recipient_account,
@@ -266,6 +267,8 @@ def ingest_single_document(
         known_accounts=[r["account_number"] for r in v_rows] + ([extracted.recipient_account] if extracted.recipient_account else []),
         known_tax_ids=[r["tax_id"] for r in v_rows] + ([extracted.vendor_tax_id] if extracted.vendor_tax_id else []),
     )
+    if isinstance(trace.get("masked_outbound"), dict):
+        trace["masked_outbound"]["file_name"] = f"<DOC_{safe_suffix.lstrip('.').upper() or 'FILE'}>"
 
     extracted_payload = {
         "vendor_name": extracted.vendor_name,

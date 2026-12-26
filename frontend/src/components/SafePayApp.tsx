@@ -20,13 +20,13 @@ import type { CopilotResponse, DemoScenario, Role, WorkspaceState } from "@/type
 type NavSection = "WORKSPACE" | "AUDIT" | "INTEGRATIONS";
 
 const ADAPTER_LABELS: Record<string, string> = {
-  vnpt_llm: "VNPT LLM / GenAI Platform (kế thừa llm_client.py)",
-  smartreader: "VNPT SmartReader OCR (kế thừa ocr.py / RapidOCR)",
+  vnpt_llm: "VNPT LLM / GenAI Platform",
+  smartreader: "VNPT SmartReader OCR (dự phòng RapidOCR)",
   smartvoice: "VNPT SmartVoice (STT)",
   ekyc: "VNPT eKYC (TT 50/2024/TT-NHNN)",
   vnpt_ca: "VNPT-CA (Ký số lô chi)",
   vnpt_invoice_xml: "VNPT Invoice XML Parser",
-  gatekeeper: "Gatekeeper ONNX (kế thừa ml/gatekeeper)",
+  gatekeeper: "Gatekeeper ONNX (phòng thủ cục bộ)",
 };
 
 export function SafePayApp() {
@@ -104,7 +104,7 @@ export function SafePayApp() {
     <div className="min-h-screen flex flex-col">
       <div className="h-[3px] w-full vnpt-accent-bar sticky top-0 z-40" />
 
-      <header className="sticky top-[3px] z-30 h-[60px] bg-white/95 dark:bg-[#111A2C]/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-4 flex items-center justify-between gap-3">
+      <header className="sticky top-[3px] z-30 h-[60px] bg-white/95 dark:bg-[#111A2C]/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-2.5 sm:px-4 flex items-center justify-between gap-2 min-w-0">
         <div className="flex items-center gap-2.5 shrink-0">
           <SafePayLogo size={34} />
           <div className="leading-tight hidden sm:block">
@@ -118,8 +118,8 @@ export function SafePayApp() {
             const active = role === key && section === "WORKSPACE";
             const badge = state?.badges[key] ?? 0;
             return (
-              <button key={key} type="button" onClick={() => switchRole(key)} className={`inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-ui ${active ? "bg-vnpt-blue text-white shadow-sm" : "text-slate-600 dark:text-slate-300 hover:text-vnpt-blue"}`}>
-                <Icon className="w-3.5 h-3.5" /><span className="hidden md:inline">{roleLabel(key)}</span>
+              <button key={key} type="button" onClick={() => switchRole(key)} className={`inline-flex items-center gap-1 whitespace-nowrap px-2 lg:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-ui ${active ? "bg-vnpt-blue text-white shadow-sm" : "text-slate-600 dark:text-slate-300 hover:text-vnpt-blue"}`}>
+                <Icon className="w-3.5 h-3.5 shrink-0" /><span className="hidden lg:inline">{roleLabel(key)}</span>
                 {badge > 0 ? <span className={`tabular-nums px-1.5 rounded-full text-[10px] font-bold ${active ? "bg-white/25 text-white" : "bg-vnpt-ice text-vnpt-blue"}`}>{badge}</span> : null}
               </button>
             );
@@ -193,7 +193,7 @@ export function SafePayApp() {
           ) : (
             <div className="space-y-5">
               <div className="panel-card rounded-xl p-5 shadow-card">
-                <h1 className="text-xl font-bold">Trạng thái Tích hợp Hệ sinh thái VNPT & Điểm cắm AI (TV1)</h1>
+                <h1 className="text-xl font-bold">Trạng thái Tích hợp Hệ sinh thái VNPT</h1>
                 <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">Minh bạch các Sandbox phi-AI đang chạy thật và các mô-đun AI/ML lõi đang sẵn sàng kết nối trực tiếp.</p>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

@@ -48,7 +48,7 @@ export function ApproverView({ state, focusBatchId, onRefresh, onOpenXRay, onRun
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {[
           { label: "Tổng chờ ký lô", value: formatVND(state.kpis.pending_sign_total), sub: `${state.kpis.pending_batch_count} lô chờ duyệt`, Icon: FileCheck2, color: "text-vnpt-blue" },
-          { label: "Ngân sách quý còn lại", value: formatShortVND(state.kpis.budget_remaining_total), sub: `Quỹ mặt: ${formatShortVND(state.organization.total_cash)}`, Icon: Wallet, color: "text-emerald-600" },
+          { label: "Ngân sách quý còn lại", value: formatShortVND(state.kpis.budget_remaining_total), sub: `Quỹ tiền mặt: ${formatShortVND(state.organization.total_cash)}`, Icon: Wallet, color: "text-emerald-600" },
           { label: "Số tiền rủi ro đã chặn", value: formatVND(state.kpis.blocked_risk_amount), sub: `${state.kpis.blocked_risk_count} cảnh báo Làn Đỏ`, Icon: ShieldAlert, color: "text-lane-red" },
           { label: "Thời gian duyệt TB", value: `${state.kpis.avg_review_minutes} phút`, sub: `Audit SHA-256: ${state.audit_summary.chain_valid ? "Hợp lệ 100%" : "Lỗi"}`, Icon: ShieldCheck, color: "text-vnpt-cyan" },
         ].map((k) => (

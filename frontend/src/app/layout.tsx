@@ -46,7 +46,7 @@ export default function RootLayout({
       </head>
       <body suppressHydrationWarning className="font-sans min-h-screen">
         {children}
-        <Toaster position="bottom-right" richColors closeButton duration={3000} />
+        <Toaster position="bottom-left" richColors closeButton duration={3000} />
       </body>
     </html>
   );
